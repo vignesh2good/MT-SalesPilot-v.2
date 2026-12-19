@@ -3355,7 +3355,7 @@ async function submitEditRequest(e){
 
 // ---------- Sales executives (Assistant Manager / Manager) ----------
 function visibleUsers(){
-  return currentUser.role === 'admin' ? profiles : profiles.filter(p => p.role === 'sales_executive');
+  return currentUser.role === 'admin' ? profiles : profiles.filter(p => p.role === 'sales_executive' || p.alt_role === 'sales_executive');
 }
 function renderExecs(){
   const tbody = document.getElementById('execsBody');
@@ -3368,11 +3368,11 @@ function renderExecs(){
     const self = p.id === currentUser.id;
     return `<tr>
       <td><div style="display:flex;align-items:center;gap:10px;">${avatarHTML(p,34)}<div>${escapeHtml(p.full_name)}<br><span class="mono" style="font-size:11.5px;color:var(--slate);">${escapeHtml(p.email)}</span></div></div></td>
-      <td>${roleLabelFor(p)}</td>
+      <td>${roleLabelFor(p)}${p.alt_role === 'sales_executive' && p.role !== 'sales_executive' ? ' <span class="mono" style="font-size:11px;color:var(--slate);">+ Sales Executive</span>' : ''}</td>
       <td>${p.status === 'active' ? '<span class="chip chip-accepted">Active</span>' : '<span class="chip chip-pending">Inactive</span>'}</td>
       <td><div class="row-actions">
-        <button class="icon-btn" onclick="openExecModal('${p.id}')">Edit</button>
-        ${self ? '' : `<button class="icon-btn decline" onclick="deleteExecutive('${p.id}')">Delete</button>`}
+        ${(p.role !== 'sales_executive' && currentUser.role !== 'admin' && !self) ? '<span class="muted" style="font-size:11px;">Admin only</span>' : `<button class="icon-btn" onclick="openExecModal('${p.id}')">Edit</button>
+        ${self ? '' : `<button class="icon-btn decline" onclick="deleteExecutive('${p.id}')">Delete</button>`}`}
       </div></td>
     </tr>`;
   }).join('');
