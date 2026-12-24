@@ -8636,10 +8636,10 @@ function exportExcel(){
 
   /* ---------- wiring: Tele Calling lives inside "Performance Review Telesale" ---------- */
   function applyBar(){
-    const tele = isTele();
+    const tele = isTele(), noDp = tele || (!!currentUser && isFullRights(currentUser.role));
     document.body.classList.toggle('tc-tele', tele);
-    const tb = $('tabDcr'); if (tb){ if (!tb.dataset.orig) tb.dataset.orig = tb.textContent; tb.textContent = tele ? 'DCR' : tb.dataset.orig; }
-    if (tele){ const bar = $('dpSubBar'); if (bar) bar.classList.add('hidden'); }
+    const tb = $('tabDcr'); if (tb){ if (!tb.dataset.orig) tb.dataset.orig = tb.textContent; tb.textContent = noDp ? 'DCR' : tb.dataset.orig; }
+    if (noDp){ const bar = $('dpSubBar'); if (bar) bar.classList.add('hidden'); }
   }
   function mountInReview(){
     const rev = $('panelTeleReview'), pt = $('panelTele'); if (!rev || !pt) return;
@@ -8649,7 +8649,7 @@ function exportExcel(){
   }
   (function(){
     const orig = dpSub;
-    dpSub = function(which){ if (isTele()) which = 'dcr'; orig(which); applyBar(); };
+    dpSub = function(which){ if (isTele() || (currentUser && isFullRights(currentUser.role))) which = 'dcr'; orig(which); applyBar(); };
     const sw = switchTab;
     switchTab = function(tab){ const r = sw.apply(this, arguments); applyBar(); return r; };
     const rt = renderTele;
