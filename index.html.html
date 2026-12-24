@@ -839,19 +839,21 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
 .tc-table td:nth-child(7){min-width:190px}.tc-table td:nth-child(8){min-width:190px}.tc-table td:nth-child(9){min-width:200px}
 .tc-hide{display:none !important}
 
-/* ===== Compact DCR dashboard ===== */
+/* ===== Simple DCR summary ===== */
 #dcrMiniDashboard{margin-bottom:14px}
-#dcrMiniDashboard .section-head{margin:0 0 6px !important}
-#dcrMiniDashboard .section-head h2{font-size:12.5px !important;text-transform:uppercase;letter-spacing:.05em;color:var(--slate)}
-#dcrMiniDashboard .stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px !important}
-#dcrMiniDashboard .stat-card{padding:8px 12px !important;min-height:0 !important;border-radius:10px;display:flex;flex-direction:column;gap:1px}
-#dcrMiniDashboard .stat-label{font-size:10px !important;letter-spacing:.04em;line-height:1.2}
-#dcrMiniDashboard .stat-num{font-size:20px !important;line-height:1.15 !important;margin:0 !important}
-#dcrMiniDashboard .stat-sub{font-size:10.5px !important;line-height:1.2;opacity:.75}
-#dcrMiniDashboard #dcrTodayTeleGrid,#dcrMiniDashboard #dcrMonthTeleGrid{margin-bottom:12px !important}
-#dcrMiniDashboard .card{padding:10px 12px}
-#dcrMiniDashboard .card .section-head h2{text-transform:none;letter-spacing:0}
-#dcrMiniDashboard .bar-row{padding:3px 0;font-size:12.5px}
+.dcr-sum{padding:0;overflow-x:auto}
+.dcr-sum table{width:100%;border-collapse:collapse;font-size:13px}
+.dcr-sum th,.dcr-sum td{padding:7px 12px;text-align:center;white-space:nowrap;border-bottom:1px solid var(--line,#e5e7eb)}
+.dcr-sum thead th{font-size:11px;font-weight:600;color:var(--slate);text-transform:uppercase;letter-spacing:.04em;background:rgba(127,127,127,.05)}
+.dcr-sum tr.grp th{border-bottom:0;padding-bottom:0;background:rgba(127,127,127,.05)}
+.dcr-sum tr.grp th+th{border-left:1px solid var(--line,#e5e7eb)}
+.dcr-sum tbody th{text-align:left;font-weight:600}
+.dcr-sum td{font-size:15px;font-weight:600}
+.dcr-sum td.tot{background:rgba(245,158,11,.10)}
+.dcr-sum td.zero{color:var(--slate);font-weight:400;opacity:.55}
+.dcr-sum td:nth-child(6){border-left:1px solid var(--line,#e5e7eb)}
+.dcr-byexec{padding:8px 12px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.dcr-chip{display:inline-block;padding:2px 9px;border-radius:999px;background:rgba(127,127,127,.12);margin-right:4px}
 
 </style>
 <script>
@@ -1313,13 +1315,19 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
     <section id="panelTele" class="hidden"></section>
     <section id="panelDcr" class="hidden">
       <div class="hidden" id="dcrMiniDashboard">
-        <div class="section-head" style="margin-bottom:10px;"><h2 style="font-size:14px;" id="dcrTodayLabel">Today</h2></div>
-        <div class="stat-grid" id="dcrTodayGrid" style="margin-bottom:12px;"></div>
-        <div class="stat-grid" id="dcrTodayTeleGrid" style="margin-bottom:22px;"></div>
-        <div class="section-head" style="margin-bottom:10px;"><h2 style="font-size:14px;" id="dcrMonthLabel">This Month</h2></div>
-        <div class="stat-grid" id="dcrMonthGrid" style="margin-bottom:12px;"></div>
-        <div class="stat-grid" id="dcrMonthTeleGrid" style="margin-bottom:22px;"></div>
-        <div class="card"><div class="section-head"><h2 style="font-size:14px;">Today &mdash; by Executive</h2></div><div id="dcrDashByExec"></div></div>
+        <div class="card dcr-sum">
+          <table>
+            <thead>
+              <tr class="grp"><th></th><th colspan="4">Activities</th><th colspan="4">Telesale</th></tr>
+              <tr><th></th><th>Total</th><th>Calls</th><th>Visits</th><th>Emails</th><th>Cold email</th><th>Cold call</th><th>Follow-up call</th><th>Follow-up email</th></tr>
+            </thead>
+            <tbody>
+              <tr id="dcrRowToday"><th id="dcrTodayLabel">Today</th></tr>
+              <tr id="dcrRowMonth"><th id="dcrMonthLabel">This month</th></tr>
+            </tbody>
+          </table>
+          <div class="dcr-byexec" id="dcrByExecBox"><span class="muted">Today by executive:</span> <span id="dcrDashByExec"></span></div>
+        </div>
       </div>
       <div class="card filter-bar">
         <div class="field hidden" id="dcrExecFilterField">
@@ -4678,43 +4686,37 @@ function renderDcrMiniDashboard(){
   const byExecWrap = document.getElementById('dcrDashByExec');
   if (!byExecWrap) return;
   const todayStr = todayISO(), monthStr = todayStr.slice(0,7);
-  const now = new Date();
-  document.getElementById('dcrTodayLabel').textContent = 'Today \u2014 ' + now.getDate() + ' ' + MONTH_NAMES[now.getMonth()].slice(0,3) + ' ' + now.getFullYear();
-  document.getElementById('dcrMonthLabel').textContent = 'This Month \u2014 ' + MONTH_NAMES[now.getMonth()].slice(0,3) + ' ' + now.getFullYear();
-  const card = (l, v, sub) => `<div class="stat-card"><div class="stat-label">${l}</div><div class="stat-num">${v}</div><div class="stat-sub">${sub}</div></div>`;
-  const fill = (rows, gridId, teleId, sub) => {
-    const visit = rows.filter(d => d.call_type !== 'Telesale');
-    const tele = rows.filter(d => d.call_type === 'Telesale');
-    const by = { 'Call':0, 'Email':0, 'Direct visit':0 };
-    visit.forEach(d => { if (by[d.approached_by] !== undefined) by[d.approached_by]++; });
-    const t = tele.reduce((a, d) => { a.ce += Number(d.cold_email_sent||0); a.cc += Number(d.cold_phone_call||0); a.fc += Number(d.followup_call||0); a.fe += Number(d.followup_email||0); return a; }, {ce:0,cc:0,fc:0,fe:0});
-    document.getElementById(gridId).innerHTML =
-      card('Total Activities', visit.length + t.ce + t.cc + t.fc + t.fe, sub) + card('Calls', by['Call'], sub) + card('Direct Visits', by['Direct visit'], sub) + card('Emails', by['Email'], sub);
-    document.getElementById(teleId).innerHTML =
-      card('Cold Email Sent', t.ce, 'Telesale') + card('Cold Phone Call', t.cc, 'Telesale') + card('Follow up Call', t.fc, 'Telesale') + card('Follow up Email', t.fe, 'Telesale');
-  };
+  document.getElementById('dcrTodayLabel').textContent = 'Today';
+  document.getElementById('dcrMonthLabel').textContent = 'This month';
   const fr = isFullRights(currentUser.role);
-  const dcrAll = dcrEntries.concat(window.teleDcrRows ? teleDcrRows() : []).filter(d => fr || d.sales_executive_id === currentUser.id);
-  byExecWrap.closest('.card').classList.toggle('hidden', !fr);
-  const today = dcrAll.filter(d => d.date === todayStr);
-  fill(today, 'dcrTodayGrid', 'dcrTodayTeleGrid', 'Today');
-  fill(dcrAll.filter(d => (d.date || '').slice(0,7) === monthStr), 'dcrMonthGrid', 'dcrMonthTeleGrid', 'This month');
+  const all = dcrEntries.concat(window.teleDcrRows ? teleDcrRows() : []).filter(d => fr || d.sales_executive_id === currentUser.id);
+  const sum = rows => {
+    const o = { call:0, visit:0, email:0, ce:0, cc:0, fc:0, fe:0 }; let other = 0;
+    rows.forEach(d => {
+      if (d.call_type === 'Telesale'){ o.ce += Number(d.cold_email_sent||0); o.cc += Number(d.cold_phone_call||0); o.fc += Number(d.followup_call||0); o.fe += Number(d.followup_email||0); }
+      else if (d.approached_by === 'Call') o.call++; else if (d.approached_by === 'Direct visit') o.visit++; else if (d.approached_by === 'Email') o.email++;
+      if (d.call_type !== 'Telesale') other++;
+    });
+    o.total = other + o.ce + o.cc + o.fc + o.fe; return o;
+  };
+  const fillRow = (id, label, rows) => {
+    const o = sum(rows), tr = document.getElementById(id), th = tr.firstElementChild;
+    th.textContent = label;
+    tr.innerHTML = th.outerHTML + [o.total, o.call, o.visit, o.email, o.ce, o.cc, o.fc, o.fe].map((v, i) => `<td class="${i === 0 ? 'tot' : ''}${v ? '' : ' zero'}">${v}</td>`).join('');
+  };
+  const today = all.filter(d => d.date === todayStr);
+  fillRow('dcrRowToday', 'Today', today);
+  fillRow('dcrRowMonth', 'This month', all.filter(d => (d.date || '').slice(0,7) === monthStr));
 
+  const box = document.getElementById('dcrByExecBox');
+  box.classList.toggle('hidden', !fr);
   const byExec = {};
   today.forEach(d => {
-    const units = d.call_type === 'Telesale'
-      ? Number(d.cold_email_sent||0) + Number(d.cold_phone_call||0) + Number(d.followup_call||0) + Number(d.followup_email||0)
-      : 1;
+    const units = d.call_type === 'Telesale' ? Number(d.cold_email_sent||0) + Number(d.cold_phone_call||0) + Number(d.followup_call||0) + Number(d.followup_email||0) : 1;
     byExec[d.sales_executive_id] = (byExec[d.sales_executive_id]||0) + units;
   });
-  const byExecRows = Object.keys(byExec).map(id => ({ name: execName(id), count: byExec[id] })).sort((a,b)=>b.count-a.count);
-  const maxCount = Math.max(1, ...byExecRows.map(x=>x.count));
-  byExecWrap.innerHTML = byExecRows.length ? byExecRows.map(x => `
-    <div class="bar-row">
-      <div>${escapeHtml(x.name)}</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${Math.round((x.count/maxCount)*100)}%"></div></div>
-      <div class="mono" style="text-align:right;">${x.count}</div>
-    </div>`).join('') : `<p class="subline">No activity logged today.</p>`;
+  const list = Object.keys(byExec).map(id => ({ name: execName(id), count: byExec[id] })).sort((a,b)=>b.count-a.count);
+  byExecWrap.innerHTML = list.length ? list.map(x => `<span class="dcr-chip">${escapeHtml(x.name.split(' ')[0])} <b>${x.count}</b></span>`).join('') : '<span class="muted">no activity yet</span>';
 }
 
 function renderDcrTable(){
