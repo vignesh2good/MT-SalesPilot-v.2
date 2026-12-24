@@ -837,6 +837,7 @@ select.status-select option{color:#14213D;background:#fff;font-weight:500}
 body.tc-tele #panelDailyperf table th:nth-child(2),body.tc-tele #panelDailyperf table th:nth-child(3),
 body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf table td:nth-child(3){display:none}
 .tc-table td:nth-child(7){min-width:190px}.tc-table td:nth-child(8){min-width:190px}.tc-table td:nth-child(9){min-width:200px}
+.tc-hide{display:none !important}
 
 </style>
 <script>
@@ -1292,7 +1293,7 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
       <div class="lb-seg">
         <button type="button" id="dpSubDcr" class="on" onclick="dpSub('dcr')">📞 DCR</button>
         <button type="button" id="dpSubDp" onclick="dpSub('dp')">⚡ Daily Performance</button>
-        <button type="button" id="dpSubTele" class="hidden" onclick="dpSub('tele')">📞 Tele Calling</button>
+        
       </div>
     </div>
     <section id="panelTele" class="hidden"></section>
@@ -8633,26 +8634,34 @@ function exportExcel(){
     refreshAll();
   }
 
-  /* ---------- sub-tab wiring (Daily Performance tab) ---------- */
+  /* ---------- wiring: Tele Calling lives inside "Performance Review Telesale" ---------- */
   function applyBar(){
-    const tele = isTele(), mgr = isMgr(), seg = $('dpSubTele'); if (!seg) return;
+    const tele = isTele();
     document.body.classList.toggle('tc-tele', tele);
-    $('dpSubDcr').classList.toggle('hidden', tele);
-    seg.classList.toggle('hidden', !(tele || mgr));
-    seg.style.order = tele ? '-1' : '';
+    const tb = $('tabDcr'); if (tb){ if (!tb.dataset.orig) tb.dataset.orig = tb.textContent; tb.textContent = tele ? 'DCR' : tb.dataset.orig; }
+    if (tele){ const bar = $('dpSubBar'); if (bar) bar.classList.add('hidden'); }
+  }
+  function mountInReview(){
+    const rev = $('panelTeleReview'), pt = $('panelTele'); if (!rev || !pt) return;
+    if (pt.parentNode !== rev) rev.appendChild(pt);
+    const act = rev.querySelector('.filter-actions');
+    if (act && !$('trSubTele')){ const b = document.createElement('button'); b.type = 'button'; b.id = 'trSubTele'; b.className = 'btn btn-secondary'; b.textContent = '📞 Tele Calling'; b.onclick = () => trSub('tele'); act.appendChild(b); }
   }
   (function(){
     const orig = dpSub;
-    dpSub = function(which){
-      if (isTele() && which === 'dcr') which = 'tele';
-      if (which !== 'tele'){ const p = $('panelTele'); if (p) p.classList.add('hidden'); const b = $('dpSubTele'); if (b) b.classList.remove('on'); orig(which); applyBar(); return; }
-      dpSubState = 'tele';
-      $('panelDcr').classList.add('hidden'); $('panelDailyperf').classList.add('hidden'); $('panelTele').classList.remove('hidden');
-      $('dpSubDcr').classList.remove('on'); $('dpSubDp').classList.remove('on'); $('dpSubTele').classList.add('on');
-      applyBar(); open();
-    };
+    dpSub = function(which){ if (isTele()) which = 'dcr'; orig(which); applyBar(); };
     const sw = switchTab;
-    switchTab = function(tab){ const r = sw.apply(this, arguments); const pt = $('panelTele'); if (pt && tab !== 'dcr') pt.classList.add('hidden'); return r; };
+    switchTab = function(tab){ const r = sw.apply(this, arguments); applyBar(); return r; };
+    const rt = renderTele;
+    renderTele = function(){
+      mountInReview();
+      rt.apply(this, arguments);
+      const on = tr.sub === 'tele', pt = $('panelTele');
+      $('trSubTele').className = 'btn ' + (on ? 'btn-primary' : 'btn-secondary');
+      pt.classList.toggle('hidden', !on);
+      ['trYear', 'trMonth', 'trUserField'].forEach(id => { const e = $(id); const f = id === 'trUserField' ? e : e.closest('.field'); if (on) f.classList.add('tc-hide'); else f.classList.remove('tc-hide'); });
+      if (on){ $('trSecDash').classList.add('hidden'); $('trSecRev').classList.add('hidden'); open(); }
+    };
     const ra = applyRoleTabs;
     applyRoleTabs = function(){ ra.apply(this, arguments); applyBar(); };
   })();
