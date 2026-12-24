@@ -839,6 +839,20 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
 .tc-table td:nth-child(7){min-width:190px}.tc-table td:nth-child(8){min-width:190px}.tc-table td:nth-child(9){min-width:200px}
 .tc-hide{display:none !important}
 
+/* ===== Compact DCR dashboard ===== */
+#dcrMiniDashboard{margin-bottom:14px}
+#dcrMiniDashboard .section-head{margin:0 0 6px !important}
+#dcrMiniDashboard .section-head h2{font-size:12.5px !important;text-transform:uppercase;letter-spacing:.05em;color:var(--slate)}
+#dcrMiniDashboard .stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px !important}
+#dcrMiniDashboard .stat-card{padding:8px 12px !important;min-height:0 !important;border-radius:10px;display:flex;flex-direction:column;gap:1px}
+#dcrMiniDashboard .stat-label{font-size:10px !important;letter-spacing:.04em;line-height:1.2}
+#dcrMiniDashboard .stat-num{font-size:20px !important;line-height:1.15 !important;margin:0 !important}
+#dcrMiniDashboard .stat-sub{font-size:10.5px !important;line-height:1.2;opacity:.75}
+#dcrMiniDashboard #dcrTodayTeleGrid,#dcrMiniDashboard #dcrMonthTeleGrid{margin-bottom:12px !important}
+#dcrMiniDashboard .card{padding:10px 12px}
+#dcrMiniDashboard .card .section-head h2{text-transform:none;letter-spacing:0}
+#dcrMiniDashboard .bar-row{padding:3px 0;font-size:12.5px}
+
 </style>
 <script>
 /* Lazy script loader. Heavy libraries (Excel, PDF) are fetched only when needed. */
@@ -4677,7 +4691,7 @@ function renderDcrMiniDashboard(){
     document.getElementById(gridId).innerHTML =
       card('Total Activities', visit.length + t.ce + t.cc + t.fc + t.fe, sub) + card('Calls', by['Call'], sub) + card('Direct Visits', by['Direct visit'], sub) + card('Emails', by['Email'], sub);
     document.getElementById(teleId).innerHTML =
-      card('Cold Email Sent', t.ce, 'Telesale \u00b7 ' + sub) + card('Cold Phone Call', t.cc, 'Telesale \u00b7 ' + sub) + card('Follow up Call', t.fc, 'Telesale \u00b7 ' + sub) + card('Follow up Email', t.fe, 'Telesale \u00b7 ' + sub);
+      card('Cold Email Sent', t.ce, 'Telesale') + card('Cold Phone Call', t.cc, 'Telesale') + card('Follow up Call', t.fc, 'Telesale') + card('Follow up Email', t.fe, 'Telesale');
   };
   const fr = isFullRights(currentUser.role);
   const dcrAll = dcrEntries.concat(window.teleDcrRows ? teleDcrRows() : []).filter(d => fr || d.sales_executive_id === currentUser.id);
