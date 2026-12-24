@@ -855,6 +855,9 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
 .dcr-byexec{padding:8px 12px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .dcr-chip{display:inline-block;padding:2px 9px;border-radius:999px;background:rgba(127,127,127,.12);margin-right:4px}
 
+.dcr-sum.no-tele th:nth-child(n+6),.dcr-sum.no-tele td:nth-child(n+6),.dcr-sum.no-tele tr.grp th:nth-child(3){display:none}
+.dcr-sum.no-tele tr.grp th:nth-child(2){border-right:0}
+
 </style>
 <script>
 /* Lazy script loader. Heavy libraries (Excel, PDF) are fetched only when needed. */
@@ -4689,6 +4692,7 @@ function renderDcrMiniDashboard(){
   document.getElementById('dcrTodayLabel').textContent = 'Today';
   document.getElementById('dcrMonthLabel').textContent = 'This month';
   const fr = isFullRights(currentUser.role);
+  document.querySelector('.dcr-sum').classList.toggle('no-tele', !fr && !isTelesalesUser());
   const all = dcrEntries.concat(window.teleDcrRows ? teleDcrRows() : []).filter(d => fr || d.sales_executive_id === currentUser.id);
   const sum = rows => {
     const o = { call:0, visit:0, email:0, ce:0, cc:0, fc:0, fe:0 }; let other = 0;
