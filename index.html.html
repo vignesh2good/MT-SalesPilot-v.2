@@ -1057,8 +1057,8 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
         <div class="field"><label>Year</label><select id="trYear" onchange="tr.year=this.value;renderTele()"></select></div>
         <div class="field"><label>Month</label><select id="trMonth" onchange="tr.month=this.value;renderTele()"></select></div>
         <div class="filter-actions" style="margin-left:auto;display:flex;gap:6px;">
-          <button type="button" class="btn btn-primary" id="trSubDash" onclick="trSub('dash')">Dashboard</button>
           <button type="button" class="btn btn-secondary" id="trSubRev" onclick="trSub('rev')">Review</button>
+          <button type="button" class="btn btn-primary" id="trSubDash" onclick="trSub('dash')">Dashboard</button>
         </div>
       </div>
       <div id="trSecDash"><div class="subline" id="tdWho" style="margin:0 0 10px;"></div><div id="tdBody"></div></div>
@@ -6523,7 +6523,7 @@ function closeToolkit(){
 </script>
 <script>
 // ---------- Performance Review Telesale: dashboard + review (weeks are entered manually) ----------
-const tr = { user:'all', year:'', month:'', sub:'dash' };
+const tr = { user:'all', year:'', month:'', sub:'rev' };
 const teleExecs = () => executives.filter(x => x.can_distribute_leads);
 function teleIds(st){
   if (isTelesalesUser()) return [currentUser.id];
