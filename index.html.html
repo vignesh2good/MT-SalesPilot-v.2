@@ -876,6 +876,19 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
 .tc-table th:first-child{z-index:4}
 .tc-table td.tc-n{z-index:2;background:var(--surface,#fff);background-image:linear-gradient(rgba(127,127,127,.06),rgba(127,127,127,.06))}
 
+/* Assistant: minimize + move */
+#museMin{position:absolute;right:-4px;bottom:50px;width:20px;height:20px;border-radius:50%;border:0;background:rgba(20,33,61,.75);color:#fff;font-size:14px;line-height:18px;padding:0;cursor:pointer;pointer-events:auto;opacity:0;transition:opacity .15s}
+#muse:hover #museMin,#museMin:focus-visible{opacity:1}
+#museBtn,#museChip{touch-action:none;cursor:grab}
+#museChip{pointer-events:auto;position:relative;width:38px;height:38px;border-radius:50%;border:0;background:#14213D;color:#fff;font:700 13px/38px 'Inter',sans-serif;box-shadow:0 4px 12px rgba(20,33,61,.35);padding:0}
+#museChip .mu-badge{top:-4px;right:-4px}
+#muse.min .mu-bubble{display:none}
+#muse.down{flex-direction:column-reverse}
+
+/* Leads: scroll inside the table, header stays */
+.lead-scroll{overflow:auto;max-height:calc(100vh - 330px);min-height:260px}
+.lead-scroll thead th{position:sticky;top:0;z-index:3;background:var(--surface,#fff);box-shadow:0 2px 0 var(--line,#e5e7eb)}
+
 </style>
 <script>
 /* Lazy script loader. Heavy libraries (Excel, PDF) are fetched only when needed. */
@@ -1483,6 +1496,7 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
         </div>
         <div class="filter-actions">
           <button class="btn btn-secondary" onclick="resetLeadsFilters()">Reset</button>
+          <button class="btn btn-secondary" onclick="forceSaveNow(this)">💾 Save Now</button>
           <button class="btn btn-secondary" onclick="exportLeadsExcel()">Export Excel</button>
           <label class="btn btn-secondary hidden" id="leadsImportLabel" style="margin-bottom:0;cursor:pointer;">Import
             <input type="file" id="leadsImportInput" accept=".csv,.xlsx,.xls" style="display:none;" onchange="importLeadsFile(this.files[0])">
@@ -1491,7 +1505,7 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
         </div>
       </div>
 
-      <div class="card" style="padding:0;overflow-x:auto;">
+      <div class="card lead-scroll" style="padding:0;">
         <table>
           <thead>
             <tr id="leadsTableHead">
@@ -2124,16 +2138,16 @@ const debouncedLeadsFilterChanged = debounce(() => leadsFilterChanged(), 250);
 // the full filtered set *before* this slicing happens, so page 2 continues
 // on correctly from page 1 instead of restarting.
 const RECENT_ROW_COUNT = 10;
-const PAGE_ROW_COUNT = 30;
-let funnelViewMode = 'recent'; // 'recent' | 'all'
+const PAGE_ROW_COUNT = 20;
+let funnelViewMode = 'all'; // 'recent' | 'all'
 let funnelPage = 1;
-let dcrViewMode = 'recent'; // 'recent' | 'all'
+let dcrViewMode = 'all'; // 'recent' | 'all'
 let dcrPage = 1;
-let requestsViewMode = 'recent'; // 'recent' | 'all'
+let requestsViewMode = 'all'; // 'recent' | 'all'
 let requestsPage = 1;
-let dailyPerfViewMode = 'recent'; // 'recent' | 'all'
+let dailyPerfViewMode = 'all'; // 'recent' | 'all'
 let dailyPerfPage = 1;
-let leadsViewMode = 'recent'; // 'recent' | 'all'
+let leadsViewMode = 'all'; // 'recent' | 'all'
 let leadsPage = 1;
 
 function funnelFilterChanged(){ funnelPage = 1; renderFunnelTable(); }
@@ -5674,7 +5688,7 @@ function openLeadModal(uid){
 }
 
 async function submitLeadForm(e){
-  e.preventDefault();
+  e.preventDefault(); let mailAfter = null;
   const uid = document.getElementById('leadUid').value || null;
   const manage = canManageLeads(currentUser);
   const newStatus = document.getElementById('leadStatus').value || 'Live';
@@ -5714,7 +5728,7 @@ async function submitLeadForm(e){
       const newAssignee = document.getElementById('leadAssignedTo').value || null;
       if (newAssignee !== (entry.assigned_to || null)){
         entry.assigned_to = newAssignee;
-        logAssign(entry, newAssignee);
+        logAssign(entry, newAssignee); mailAfter = newAssignee;
       }
     }
     const statusChanged = newStatus !== leadStatusOf(entry) || newStage !== leadStageOf(entry);
@@ -5752,7 +5766,7 @@ async function submitLeadForm(e){
       status_history: [{ status: label({ status:newStatus, stage:newStage }), date: todayStr, at: stamp, by: me.id, by_name: me.name, remark: newRemarks }],
       remarks: newRemarks,
     };
-    if (assignee) logAssign(entry, assignee);
+    if (assignee){ logAssign(entry, assignee); mailAfter = assignee; }
     leads.push(entry);
   } else {
     return;
@@ -5761,6 +5775,26 @@ async function submitLeadForm(e){
   closeModal('leadModal');
   await saveState();
   renderLeadsTable();
+  if (mailAfter) offerAssignMail(entry, mailAfter);
+}
+
+// Telesales passes a lead to a sales executive -> offer a ready email (To: executive, CC: managers/admins).
+async function offerAssignMail(l, assigneeId){
+  try {
+    if (typeof isTelesalesUser !== 'function' || !isTelesalesUser() || assigneeId === currentUser.id) return;
+    const to = profilesById[assigneeId]; if (!to || !to.email) return;
+    const cc = profiles.filter(p => p.status === 'active' && p.email && p.id !== assigneeId && p.id !== currentUser.id && ['manager', 'assistant_manager', 'admin'].includes(p.role)).map(p => p.email);
+    const ok = await confirmDialog('Lead shared with ' + (to.full_name || 'the sales executive') + '. Send an email to them' + (cc.length ? ' with managers in CC' : '') + '?', { okLabel:'Open email' });
+    if (!ok) return;
+    const L = ['Hi ' + String(to.full_name || '').split(' ')[0] + ',', '', 'A new lead has been shared with you:', '',
+      'Customer: ' + (l.customer_name || '-'), 'Contact person: ' + (l.contact_name || '-'), 'Mobile: ' + (l.mobile_number || '-'), 'Email: ' + (l.email || '-'),
+      'Requirement: ' + (l.requirement || '-'), 'Source: ' + (l.lead_source || '-'), 'Status: ' + leadStatusOf(l) + ' · ' + leadStageOf(l),
+      'Next follow-up: ' + (l.next_followup ? l.next_followup.split('-').reverse().join('/') : '-'), 'Remarks: ' + (l.remarks || '-'), '',
+      'Shared by: ' + currentUser.name, '', 'Please follow up and update the status in MT SalesPilot.'];
+    const url = 'mailto:' + encodeURIComponent(to.email) + '?' + (cc.length ? 'cc=' + cc.map(encodeURIComponent).join(',') + '&' : '') +
+      'subject=' + encodeURIComponent('New lead shared: ' + (l.customer_name || 'Customer')) + '&body=' + encodeURIComponent(L.join('\r\n'));
+    const a = document.createElement('a'); a.href = url; document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) { console.warn('assign mail:', e); }
 }
 
 async function deleteLead(uid){
@@ -8114,6 +8148,8 @@ function exportExcel(){
         '<div class="mu-pane hidden" data-p="msgs" id="museMsgsPane"></div>' +
       '</div>' +
       '<div id="museBubble" class="mu-bubble hidden" role="button" tabindex="0"></div>' +
+      '<button type="button" id="museChip" class="hidden" aria-label="Show MT-AI Assistant" title="Show MT-AI Assistant">AI<span class="mu-badge hidden" id="museBadge2"></span></button>' +
+      '<button type="button" id="museMin" aria-label="Minimize assistant" title="Minimize (drag the assistant to move it)">–</button>' +
       '<button type="button" id="museBtn" aria-label="Open MT-AI Assistant" title="MT-AI Assistant (Alt+M)">' +
         '<span class="mu-body"><img src="' + MUSE_IMG + '" alt="" draggable="false"><i class="lid l1"></i><i class="lid l2"></i></span><span class="mu-badge hidden" id="museBadge"></span>' +
       '</button>';
@@ -8131,10 +8167,47 @@ function exportExcel(){
       if (e.altKey && e.key.toLowerCase() === 'm' && currentUser){ e.preventDefault(); toggle(); }
       else if (e.key === 'Escape' && !panel.classList.contains('hidden') && !document.querySelector('.modal-overlay:not(.hidden), .mt-dialog-ov, .gs-ov')) toggle(false);
     });
-    hookChat();
+    hookChat(); uiPrefs(); 
     const nf = N(); if (nf){ nf.onChange(refresh); nf.onChange((k, r) => { if (k === 'incoming') onIncoming(r); else if (k === 'login-unread') onLoginUnread(); }); nf.init(); }
     setTimeout(() => { if (panel.classList.contains('hidden') && !(nf && nf.unreadCount())) showBubble('Hi! I’m MT-AI Assistant 👋', 'asst', 6000); }, 2500);
     greet(); refresh();
+  }
+  /* ---------- minimize + move (saved per browser) ---------- */
+  function uiPrefs(){
+    const KEY = 'mtMuseUI'; let st = {}; try { st = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+    const chip = root.querySelector('#museChip'), btn = root.querySelector('#museBtn');
+    const clamp = () => { const r = parseFloat(root.style.right), b = parseFloat(root.style.bottom); if (!isNaN(r)) root.style.right = Math.max(0, Math.min(innerWidth - 80, r)) + 'px'; if (!isNaN(b)) root.style.bottom = Math.max(0, Math.min(innerHeight - 100, b)) + 'px'; };
+    let bottomKeep = null;
+    const place = () => {
+      const open = !panel.classList.contains('hidden');
+      if (open && !root.classList.contains('down')){
+        const r = root.getBoundingClientRect();
+        if (r.top < 0){ const bt = btn.getBoundingClientRect().top; bottomKeep = root.style.bottom; root.classList.add('down'); root.style.bottom = 'auto'; root.style.top = Math.max(4, bt) + 'px'; panel.style.setProperty('height', Math.max(260, Math.min(560, innerHeight - bt - 100)) + 'px', 'important'); }
+      } else if (!open && root.classList.contains('down')){
+        root.classList.remove('down'); root.style.top = ''; panel.style.removeProperty('height'); root.style.bottom = bottomKeep || (st.b != null ? st.b + 'px' : ''); }
+    };
+    const flip = () => setTimeout(place, 40);
+    new MutationObserver(place).observe(panel, { attributes:true, attributeFilter:['class'] });
+    const apply = () => { if (st.r != null){ root.style.right = st.r + 'px'; root.style.bottom = st.b + 'px'; clamp(); } root.classList.toggle('min', !!st.min); chip.classList.toggle('hidden', !st.min); btn.classList.toggle('hidden', !!st.min); root.querySelector('#museMin').classList.toggle('hidden', !!st.min); if (st.min) panel.classList.add('hidden'); };
+    const setMin = v => { st.min = v; save(); apply(); const b2 = root.querySelector('#museBadge'), c2 = root.querySelector('#museBadge2'); if (b2 && c2){ c2.textContent = b2.textContent; c2.classList.toggle('hidden', b2.classList.contains('hidden')); } };
+    root.querySelector('#museMin').addEventListener('click', e => { e.stopPropagation(); setMin(true); });
+    chip.addEventListener('click', () => { if (!chip._moved) setMin(false); });
+    const head = root.querySelector('.mu-head'); const hm = document.createElement('button'); hm.type = 'button'; hm.className = 'mu-x'; hm.textContent = '–'; hm.title = 'Minimize'; hm.setAttribute('aria-label', 'Minimize assistant'); hm.addEventListener('click', () => setMin(true)); head.insertBefore(hm, head.querySelector('.mu-x'));
+    // keep the chip badge in step with the mascot badge
+    const b1 = root.querySelector('#museBadge'); if (b1) new MutationObserver(() => { const c2 = root.querySelector('#museBadge2'); c2.textContent = b1.textContent; c2.classList.toggle('hidden', b1.classList.contains('hidden')); }).observe(b1, { childList:true, attributes:true, characterData:true, subtree:true });
+    [btn, chip].forEach(el => {
+      el.addEventListener('pointerdown', e => {
+        if (e.button) return; el._moved = false;
+        const sx = e.clientX, sy = e.clientY;
+        let r0 = parseFloat(getComputedStyle(root).right), b0 = parseFloat(getComputedStyle(root).bottom);
+        const mv = ev => { const dx = ev.clientX - sx, dy = ev.clientY - sy; if (!el._moved && Math.hypot(dx, dy) < 6) return; if (!el._moved && !panel.classList.contains('hidden')){ panel.classList.add('hidden'); place(); r0 = parseFloat(getComputedStyle(root).right); b0 = parseFloat(getComputedStyle(root).bottom); } el._moved = true; root.style.right = (r0 - dx) + 'px'; root.style.bottom = (b0 - dy) + 'px'; clamp(); };
+        const up = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); if (el._moved){ st.r = parseFloat(root.style.right); st.b = parseFloat(root.style.bottom); save(); setTimeout(() => { el._moved = false; }, 0); } };
+        document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+      });
+      el.addEventListener('click', e => { if (el._moved){ e.stopImmediatePropagation(); e.preventDefault(); } else if (el === btn) flip(); }, true);
+    });
+    addEventListener('resize', clamp); apply();
   }
   let bubbleTab = 'asst';
   function showBubble(text, t, ms){
@@ -8567,6 +8640,18 @@ function exportExcel(){
     if (r._again){ r._again = false; persist(r); }
     if (CB_STATUSES.includes(r.status) || r._wasCb) loadCbs();
   }
+  async function saveAll(){
+    const b = $('tcSave'); if (b){ b.disabled = true; b.textContent = 'Saving…'; }
+    const pend = tc.rows.filter(r => r._dirty || r._saving);
+    pend.forEach(r => clearTimeout(r._t));
+    await Promise.all(pend.map(r => persist(r)));
+    queueSummary(tc.execId, tc.date, tc.rows);
+    const items = [...pendingSum.values()]; items.forEach(x => clearTimeout(x.t));
+    pendingSum.clear();
+    for (const x of items){ const { error } = await sb.from('tele_daily').upsert(x.row, { onConflict:'exec_id,call_date' }); if (error) console.warn('tele_daily:', error.message); }
+    flag('Saved ✓');
+    if (b){ b.textContent = '✓ Saved'; setTimeout(() => { b.disabled = false; b.textContent = '💾 Save'; }, 1400); }
+  }
   async function removeRow(r){
     if (!await confirmDialog('Delete this row?', { danger:true, okLabel:'Delete' })) return;
     tc.rows = tc.rows.filter(x => x !== r);
@@ -8790,9 +8875,9 @@ function exportExcel(){
   async function refreshAll(){ renderActions(); await Promise.all([loadRows(), loadCbs()]); renderTeam(); }
   function renderActions(){
     const a = $('tcActions'), ed = canEdit();
-    a.innerHTML = (ed ? '<button type="button" class="btn btn-secondary" id="tcImp">Import Excel</button>' : '') + '<button type="button" class="btn btn-secondary" id="tcExpD">Export</button>' + (ed ? '<button type="button" class="btn btn-secondary" id="tcTpl">Template</button><button type="button" class="btn btn-primary" id="tcAddTop">+ Add row</button>' : '');
+    a.innerHTML = (ed ? '<button type="button" class="btn btn-secondary" id="tcImp">Import Excel</button>' : '') + '<button type="button" class="btn btn-primary" id="tcSave">💾 Save</button><button type="button" class="btn btn-secondary" id="tcExpD">Export</button>' + (ed ? '<button type="button" class="btn btn-secondary" id="tcTpl">Template</button><button type="button" class="btn btn-primary" id="tcAddTop">+ Add row</button>' : '');
     const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
-    on('tcImp', () => $('tcFile').click()); on('tcExpD', exportAll); on('tcTpl', downloadTemplate); on('tcAddTop', () => addRow());
+    on('tcImp', () => $('tcFile').click()); on('tcExpD', exportAll); on('tcSave', saveAll); on('tcTpl', downloadTemplate); on('tcAddTop', () => addRow());
   }
   async function open(){
     mountPanel();
