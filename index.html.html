@@ -858,6 +858,9 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
 .dcr-sum.no-tele th:nth-child(n+6),.dcr-sum.no-tele td:nth-child(n+6),.dcr-sum.no-tele tr.grp th:nth-child(3){display:none}
 .dcr-sum.no-tele tr.grp th:nth-child(2){border-right:0}
 
+.won-sub{font-size:11px;color:var(--slate);margin-top:3px;white-space:nowrap}
+.fu-over{color:#dc2626;font-weight:700}
+
 </style>
 <script>
 /* Lazy script loader. Heavy libraries (Excel, PDF) are fetched only when needed. */
@@ -1448,9 +1451,14 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
           <label>Status</label>
           <select id="fltLeadsStatus" onchange="leadsFilterChanged()">
             <option value="all">All statuses</option>
-            <option value="unassigned">Not started</option>
-            <option>Called</option><option>Emailed</option><option>Quoted</option>
-            <option>Hold</option><option>Lost</option><option>Won</option>
+            <option>Live</option><option>Won</option><option>Hold</option><option>Lost</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Stage</label>
+          <select id="fltLeadsStage" onchange="leadsFilterChanged()">
+            <option value="all">All stages</option>
+            <option>Called</option><option>Emailed</option><option>Quoted</option><option>Follow up Required</option><option>Not started</option>
           </select>
         </div>
         <div class="field">
@@ -1891,6 +1899,25 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
   </div>
 </div>
 
+<!-- ============ Lead Won details ============ -->
+<div id="leadWonModal" class="modal-overlay hidden" style="z-index:1300;">
+  <div class="modal" style="max-width:420px;">
+    <h3>🎉 Lead won — enter deal details</h3>
+    <p class="sub" id="leadWonSub"></p>
+    <form id="leadWonForm">
+      <div class="form-grid">
+        <div class="field full"><label>Value (AED) *</label><input id="wonValue" type="number" min="0" step="any" required></div>
+        <div class="field"><label>Machine Model *</label><input id="wonModel" type="text" required placeholder="e.g. AM-C5000"></div>
+        <div class="field"><label>Qty *</label><input id="wonQty" type="number" min="1" step="1" required></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="wonCancel">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- ============ Lead Add/Edit Modal ============ -->
 <!-- No field is mandatory — this mirrors the requirement that leads can be
      captured with whatever info is on hand and filled in later. Which
@@ -1913,6 +1940,11 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
         <div class="field"><label>Email</label><input id="leadEmail" type="email" placeholder="name@company.com"></div>
         <div class="field full"><label>Customer Requirement</label><textarea id="leadRequirement" placeholder="What the customer needs (e.g. model, quantity, lease/purchase, budget)"></textarea></div>
         <div class="field">
+          <label>Lead Source</label>
+          <input id="leadSource" type="text" list="leadSourceList" placeholder="Select or type">
+          <datalist id="leadSourceList"><option>Cold Call</option><option>Website</option><option>Referral</option><option>Walk-in</option><option>Exhibition</option><option>Email Campaign</option><option>WhatsApp</option><option>Existing Customer</option><option>Social Media</option></datalist>
+        </div>
+        <div class="field">
           <label>Assign to Sales Executive</label>
           <select id="leadAssignedTo"><option value="">Unassigned</option></select>
         </div>
@@ -1920,12 +1952,13 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
       <div class="form-grid">
         <div class="field">
           <label>Status</label>
-          <select id="leadStatus">
-            <option value="">Not started</option>
-            <option>Called</option><option>Emailed</option><option>Quoted</option>
-            <option>Hold</option><option>Lost</option><option>Won</option>
-          </select>
+          <select id="leadStatus"><option>Live</option><option>Won</option><option>Hold</option><option>Lost</option></select>
         </div>
+        <div class="field">
+          <label>Stage</label>
+          <select id="leadStage"><option>Called</option><option>Emailed</option><option>Quoted</option><option>Follow up Required</option><option selected>Not started</option></select>
+        </div>
+        <div class="field"><label>Next Follow-up Date</label><input id="leadNextFollowup" type="date"></div>
         <div class="field full"><label>Remarks</label><textarea id="leadRemarks" placeholder="Notes about this lead"></textarea></div>
       </div>
       <div class="modal-actions">
@@ -2279,7 +2312,7 @@ const SPEC_DP = entity('daily_performance', () => dailyPerformance, 'uid', [
   ['sales_executive_id','tn'],['date','ds','entry_date'],['total_billing','n'],['total_collection','n'],['new_leads','i']]);
 const SPEC_LEADS = entity('leads', () => leads, 'uid', [
   ['date','d','lead_date'],['customer_name','t'],['contact_name','t'],['mobile_number','t'],['email','t'],['requirement','t'],
-  ['assigned_to','tn'],['created_by','tn'],['created_by_name','t'],['created_at','ts','lead_created_at'],['status','tn'],['status_date','d'],['remarks','t'],
+  ['assigned_to','tn'],['created_by','tn'],['created_by_name','t'],['created_at','ts','lead_created_at'],['status','tn'],['status_date','d'],['remarks','t'],['stage','tn'],['lead_source','tn'],['next_followup','d'],['won_value','n'],['won_model','tn'],['won_qty','n'],
   ['assigned_by','tn'],['assigned_by_name','tn'],['assigned_at','ts']], ['status_history','assignment_history']);
 let brInvoices = [], brRemarks = [];
 const SPEC_BR = entity('br_aging', () => brInvoices, 'uid', [
@@ -3112,7 +3145,7 @@ function enterApp(){
 <script>
 // ---------- Tabs ----------
 function isTelesalesUser(){ return !!currentUser && currentUser.role === 'sales_executive' && !!currentUser.can_distribute_leads; }
-const TELE_BLOCKED = ['br','requests','funnel','review'];
+const TELE_BLOCKED = ['br','requests','funnel','review','execs'];
 function applyRoleTabs(){
   const tele = isTelesalesUser();
   TELE_BLOCKED.forEach(t => { const b = document.getElementById('tab' + capitalize(t)); if (b) b.classList.toggle('hidden', tele); });
@@ -5424,9 +5457,33 @@ function openLeadHistory(uid){
   document.getElementById('leadHistoryModal').classList.remove('hidden');
 }
 
+const LEAD_STATUS_LIST = ['Live', 'Won', 'Hold', 'Lost'];
+const LEAD_STAGE_LIST = ['Called', 'Emailed', 'Quoted', 'Follow up Required', 'Not started'];
+// Old leads stored Called/Emailed/Quoted/blank in `status`; read them as Live + a stage.
+function leadStatusOf(l){ const s = (l && l.status) || ''; return LEAD_STATUS_LIST.includes(s) ? s : 'Live'; }
+function leadStageOf(l){ if (l && l.stage) return l.stage; const s = (l && l.status) || ''; return ['Called', 'Emailed', 'Quoted'].includes(s) ? s : 'Not started'; }
+function leadStageChip(stage){
+  const map = { Called:'chip-stage2', Emailed:'chip-stage2', Quoted:'chip-quoted', 'Follow up Required':'chip-hold' };
+  return `<span class="chip ${map[stage] || 'chip-pending'}">${escapeHtml(stage)}</span>`;
+}
+// Pop-up asking for deal details when a lead is marked Won. Resolves {value, model, qty} or null.
+function askLeadWon(l){
+  return new Promise(res => {
+    const m = document.getElementById('leadWonModal'), f = document.getElementById('leadWonForm');
+    document.getElementById('leadWonSub').textContent = (l && l.customer_name) ? l.customer_name : 'New lead';
+    document.getElementById('wonValue').value = (l && l.won_value) || '';
+    document.getElementById('wonModel').value = (l && l.won_model) || '';
+    document.getElementById('wonQty').value = (l && l.won_qty) || '';
+    m.classList.remove('hidden');
+    const done = v => { m.classList.add('hidden'); f.onsubmit = null; document.getElementById('wonCancel').onclick = null; res(v); };
+    f.onsubmit = e => { e.preventDefault(); done({ value:Number(document.getElementById('wonValue').value), model:document.getElementById('wonModel').value.trim(), qty:Number(document.getElementById('wonQty').value) }); };
+    document.getElementById('wonCancel').onclick = () => done(null);
+    setTimeout(() => document.getElementById('wonValue').focus(), 50);
+  });
+}
 function leadStatusChip(status){
-  if (!status) return `<span class="chip chip-pending">Not started</span>`;
-  const map = { Called:'chip-stage2', Emailed:'chip-stage2', Quoted:'chip-stage2', Hold:'chip-stage2', Lost:'chip-declined', Won:'chip-accepted' };
+  if (!status) status = 'Live';
+  const map = { Live:'chip-stage2', Hold:'chip-hold', Lost:'chip-declined', Won:'chip-accepted' };
   return `<span class="chip ${map[status] || 'chip-pending'}">${escapeHtml(status)}</span>`;
 }
 
@@ -5447,6 +5504,7 @@ function leadsFilterChanged(){ leadsPage = 1; renderLeadsTable(); }
 function resetLeadsFilters(){
   document.getElementById('fltLeadsAssigned').value = 'all';
   document.getElementById('fltLeadsStatus').value = 'all';
+  document.getElementById('fltLeadsStage').value = 'all';
   document.getElementById('fltLeadsSearch').value = '';
   leadsPage = 1;
   renderLeadsTable();
@@ -5470,8 +5528,9 @@ function getVisibleLeads(){
     if (createdFilter && createdFilter !== 'all') data = data.filter(l => l.created_by === createdFilter);
   }
   const statusFilter = document.getElementById('fltLeadsStatus').value;
-  if (statusFilter === 'unassigned') data = data.filter(l => !l.status);
-  else if (statusFilter !== 'all') data = data.filter(l => l.status === statusFilter);
+  if (statusFilter !== 'all') data = data.filter(l => leadStatusOf(l) === statusFilter);
+  const stageFilter = (document.getElementById('fltLeadsStage') || {}).value || 'all';
+  if (stageFilter !== 'all') data = data.filter(l => leadStageOf(l) === stageFilter);
 
   const search = (document.getElementById('fltLeadsSearch').value || '').trim().toLowerCase();
   if (search){
@@ -5480,7 +5539,8 @@ function getVisibleLeads(){
       (l.contact_name||'').toLowerCase().includes(search) ||
       (l.mobile_number||'').toLowerCase().includes(search) ||
       (l.email||'').toLowerCase().includes(search) ||
-      (l.requirement||'').toLowerCase().includes(search)
+      (l.requirement||'').toLowerCase().includes(search) ||
+      (l.lead_source||'').toLowerCase().includes(search) || (l.won_model||'').toLowerCase().includes(search)
     );
   }
 
@@ -5498,8 +5558,8 @@ function renderLeadsTable(){
   const showAssigned = viewAll || manage;
 
   document.getElementById('leadsTableHead').innerHTML = `
-    <th>Date</th><th>Customer</th><th>Contact</th><th>Mobile</th><th>Email</th><th>Requirement</th>
-    <th>Status</th><th>Status Updated</th><th>Remarks</th><th>Created By</th><th>Shared By</th>${showAssigned ? '<th>Assigned To</th>' : ''}<th>Actions</th>
+    <th>Date</th><th>Customer</th><th>Contact</th><th>Mobile</th><th>Email</th><th>Requirement</th><th>Source</th>
+    <th>Status</th><th>Stage</th><th>Next Follow-up</th><th>Status Updated</th><th>Remarks</th><th>Created By</th><th>Shared By</th>${showAssigned ? '<th>Assigned To</th>' : ''}<th>Actions</th>
   `;
 
   const filteredRows = getVisibleLeads();
@@ -5517,7 +5577,7 @@ function renderLeadsTable(){
     displayRows = filteredRows.slice(start, start + PAGE_ROW_COUNT);
   }
 
-  const colCount = showAssigned ? 13 : 12;
+  const colCount = showAssigned ? 16 : 15;
   if (totalCount === 0){
     tbody.innerHTML = `<tr class="empty-row"><td colspan="${colCount}">No leads match these filters.</td></tr>`;
     renderPaginationBar('leadsPaginationBar', 0, leadsViewMode, leadsPage, totalPages, 'showAllLeads', 'showRecentLeads', 'goToLeadsPage');
@@ -5541,7 +5601,10 @@ function renderLeadsTable(){
       <td class="mono">${l.mobile_number ? escapeHtml(l.mobile_number) : '—'}</td>
       <td>${l.email ? `<a href="mailto:${escapeHtml(l.email)}">${escapeHtml(l.email)}</a>` : '—'}</td>
       <td>${clipCell(l.requirement)}</td>
-      <td>${leadStatusChip(l.status)}</td>
+      <td>${l.lead_source ? escapeHtml(l.lead_source) : '—'}</td>
+      <td>${leadStatusChip(leadStatusOf(l))}${leadStatusOf(l) === 'Won' && l.won_value ? `<div class="won-sub">AED ${Number(l.won_value).toLocaleString()} · ${escapeHtml(l.won_model || '')} × ${l.won_qty || ''}</div>` : ''}</td>
+      <td>${leadStageChip(leadStageOf(l))}</td>
+      <td class="mono ${l.next_followup && leadStatusOf(l) === 'Live' && l.next_followup < todayISO() ? 'fu-over' : ''}">${l.next_followup || '—'}</td>
       <td class="mono">${l.status_date || '—'}</td>
       <td>${clipCell(l.remarks)}</td>
       <td>${leadCreatedBy(l)}</td>
@@ -5580,12 +5643,16 @@ function openLeadModal(uid){
     document.getElementById('leadEmail').value = entry.email || '';
     document.getElementById('leadRequirement').value = entry.requirement || '';
     document.getElementById('leadAssignedTo').value = entry.assigned_to || '';
-    document.getElementById('leadStatus').value = entry.status || '';
+    document.getElementById('leadStatus').value = leadStatusOf(entry);
+    document.getElementById('leadStage').value = leadStageOf(entry);
+    document.getElementById('leadSource').value = entry.lead_source || '';
+    document.getElementById('leadNextFollowup').value = entry.next_followup || '';
     document.getElementById('leadRemarks').value = entry.remarks || '';
   } else {
     document.getElementById('leadModalTitle').textContent = 'Add Lead';
     document.getElementById('leadModalSub').textContent = 'No field is required — fill in whatever you have.';
-    document.getElementById('leadStatus').value = '';
+    document.getElementById('leadStatus').value = 'Live';
+    document.getElementById('leadStage').value = 'Not started';
   }
   document.getElementById('leadModal').classList.remove('hidden');
 }
@@ -5594,7 +5661,10 @@ async function submitLeadForm(e){
   e.preventDefault();
   const uid = document.getElementById('leadUid').value || null;
   const manage = canManageLeads(currentUser);
-  const newStatus = document.getElementById('leadStatus').value;
+  const newStatus = document.getElementById('leadStatus').value || 'Live';
+  const newStage = document.getElementById('leadStage').value || 'Not started';
+  const newFollowup = document.getElementById('leadNextFollowup').value || null;
+  const label = st => st.status + (st.stage && st.stage !== 'Not started' ? ' · ' + st.stage : '');
   const newRemarks = document.getElementById('leadRemarks').value.trim();
   const todayStr = todayISO();
   const stamp = nowIso();
@@ -5602,6 +5672,11 @@ async function submitLeadForm(e){
 
   let entry = uid ? leads.find(x => x.uid === uid) : null;
   if (entry && !canSeeLead(currentUser, entry)) return;
+  let won = null;
+  if (newStatus === 'Won' && (!entry || leadStatusOf(entry) !== 'Won' || !entry.won_value)){
+    won = await askLeadWon(entry || { customer_name:document.getElementById('leadCustomerName').value.trim() });
+    if (!won) return;
+  }
 
   const logAssign = (l, toId) => {
     l.assigned_by = me.id; l.assigned_by_name = me.name; l.assigned_at = stamp;
@@ -5619,13 +5694,14 @@ async function submitLeadForm(e){
       entry.mobile_number = document.getElementById('leadMobile').value.trim();
       entry.email = document.getElementById('leadEmail').value.trim();
       entry.requirement = document.getElementById('leadRequirement').value.trim();
+      entry.lead_source = document.getElementById('leadSource').value.trim() || null;
       const newAssignee = document.getElementById('leadAssignedTo').value || null;
       if (newAssignee !== (entry.assigned_to || null)){
         entry.assigned_to = newAssignee;
         logAssign(entry, newAssignee);
       }
     }
-    const statusChanged = newStatus !== (entry.status || '');
+    const statusChanged = newStatus !== leadStatusOf(entry) || newStage !== leadStageOf(entry);
     const remarkChanged = newRemarks !== (entry.remarks || '');
     if (statusChanged || remarkChanged){
       entry.status_history = entry.status_history || [];
@@ -5633,10 +5709,11 @@ async function submitLeadForm(e){
       if (!entry.status_history.length && entry.status){
         entry.status_history.push({ status: entry.status, date: entry.status_date || null, remark: entry.remarks || '' });
       }
-      entry.status_history.push({ status: newStatus || 'Not started', date: todayStr, at: stamp, by: me.id, by_name: me.name, remark: newRemarks });
-      entry.status = newStatus || null;
-      entry.status_date = todayStr;
+      entry.status_history.push({ status: label({ status:newStatus, stage:newStage }), date: todayStr, at: stamp, by: me.id, by_name: me.name, remark: newRemarks });
+      if (statusChanged) entry.status_date = todayStr;
     }
+    entry.status = newStatus; entry.stage = newStage; entry.next_followup = newFollowup;
+    if (won){ entry.won_value = won.value; entry.won_model = won.model; entry.won_qty = won.qty; }
     entry.remarks = newRemarks;
   } else if (manage){
     const assignee = document.getElementById('leadAssignedTo').value || null;
@@ -5652,9 +5729,11 @@ async function submitLeadForm(e){
       created_by: me.id,
       created_by_name: me.name,
       created_at: stamp,
-      status: newStatus || null,
-      status_date: newStatus ? todayStr : null,
-      status_history: (newStatus || newRemarks) ? [{ status: newStatus || 'Not started', date: todayStr, at: stamp, by: me.id, by_name: me.name, remark: newRemarks }] : [],
+      lead_source: document.getElementById('leadSource').value.trim() || null,
+      status: newStatus, stage: newStage, next_followup: newFollowup,
+      won_value: won ? won.value : null, won_model: won ? won.model : null, won_qty: won ? won.qty : null,
+      status_date: todayStr,
+      status_history: [{ status: label({ status:newStatus, stage:newStage }), date: todayStr, at: stamp, by: me.id, by_name: me.name, remark: newRemarks }],
       remarks: newRemarks,
     };
     if (assignee) logAssign(entry, assignee);
@@ -5695,7 +5774,7 @@ async function importLeadsFile(file){
     const wb = XLSX.read(await file.arrayBuffer(), { type:'array', cellDates:true });
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval:'' });
     const pick = (r, ...keys) => { for (const k of keys){ if (r[k] !== undefined && String(r[k]).trim() !== '') return r[k]; } return ''; };
-    const STATUSES = ['Called','Emailed','Quoted','Hold','Lost','Won'];
+    const STATUSES = ['Live','Won','Hold','Lost'], STAGES = LEAD_STAGE_LIST;
     const todayStr = todayISO(), stamp = nowIso();
     const me = { id: currentUser.id, name: currentUser.name || roleLabel(currentUser.role) };
     let imported = 0, skipped = 0, dupes = 0;
@@ -5705,7 +5784,8 @@ async function importLeadsFile(file){
       const mobile = String(pick(r,'Mobile Number','Mobile','mobile_number')).trim();
       if (mobile && leads.some(l => (l.customer_name||'').toLowerCase() === customer.toLowerCase() && (l.mobile_number||'') === mobile)){ dupes++; return; }
       const stRaw = String(pick(r,'Status','status')).trim();
-      const status = STATUSES.find(x => x.toLowerCase() === stRaw.toLowerCase()) || null;
+      const status = STATUSES.find(x => x.toLowerCase() === stRaw.toLowerCase()) || 'Live';
+      const stage = STAGES.find(x => x.toLowerCase() === String(pick(r,'Stage','stage')).trim().toLowerCase()) || STAGES.find(x => x.toLowerCase() === stRaw.toLowerCase()) || 'Not started';
       const remarks = String(pick(r,'Remarks','remarks')).trim();
       const asName = String(pick(r,'Assigned To','assigned_to')).trim().toLowerCase();
       const assignee = asName ? executives.find(e => (e.name||'').toLowerCase() === asName) : null;
@@ -5719,8 +5799,8 @@ async function importLeadsFile(file){
         requirement: String(pick(r,'Requirement','requirement')).trim(),
         assigned_to: assignee ? assignee.id : null,
         created_by: me.id, created_by_name: me.name, created_at: stamp,
-        status, status_date: status ? todayStr : null,
-        status_history: (status || remarks) ? [{ status: status || 'Not started', date: todayStr, at: stamp, by: me.id, by_name: me.name, remark: remarks }] : [],
+        status, stage, lead_source: String(pick(r,'Lead Source','Source','lead_source')).trim() || null, next_followup: leadImportDate(pick(r,'Next Follow-up','Next Follow up','next_followup')) || null, status_date: todayStr,
+        status_history: [{ status: status + (stage !== 'Not started' ? ' · ' + stage : ''), date: todayStr, at: stamp, by: me.id, by_name: me.name, remark: remarks }],
         remarks,
       };
       if (assignee){
@@ -5748,7 +5828,13 @@ function exportLeadsExcel(){
     'Mobile Number': l.mobile_number || '',
     'Email': l.email || '',
     'Requirement': l.requirement || '',
-    'Status': l.status || 'Not started',
+    'Lead Source': l.lead_source || '',
+    'Status': leadStatusOf(l),
+    'Stage': leadStageOf(l),
+    'Next Follow-up': l.next_followup || '',
+    'Won Value': l.won_value || '',
+    'Machine Model': l.won_model || '',
+    'Qty': l.won_qty || '',
     'Status Updated': l.status_date || '',
     'Remarks': l.remarks || '',
     'Created By': l.created_by ? (l.created_by_name || userNameById(l.created_by)) : '',
@@ -7303,8 +7389,8 @@ function exportExcel(){
      4. Inline status dropdowns (Sales Funnel + Leads)
      ------------------------------------------------------------------ */
   const FUNNEL_STATUSES = ['Pending', 'Won', 'Hold', 'Closed', 'Cancelled'];
-  const LEAD_STATUSES = ['Called', 'Emailed', 'Quoted', 'Hold', 'Lost', 'Won'];
-  const chipFor = s => ({ Won:'chip-accepted', Cancelled:'chip-lost', Lost:'chip-lost', Hold:'chip-hold', Closed:'chip-closed', Quoted:'chip-quoted', Called:'chip-stage2', Emailed:'chip-stage2' }[s] || 'chip-pending');
+  const LEAD_STATUSES = ['Live', 'Won', 'Hold', 'Lost'];
+  const chipFor = s => ({ Won:'chip-accepted', Cancelled:'chip-lost', Lost:'chip-lost', Hold:'chip-hold', Closed:'chip-closed', Quoted:'chip-quoted', Called:'chip-stage2', Emailed:'chip-stage2', Live:'chip-stage2', 'Follow up Required':'chip-hold' }[s] || 'chip-pending');
 
   function uidFromRow(tr, fnName){
     const m = tr.innerHTML.match(new RegExp(fnName + "\\('([^']+)'"));
@@ -7328,7 +7414,10 @@ function exportExcel(){
         const l = leads.find(x => x.uid === uid); if (!l) return;
         if (!(canEditLeadDetails(currentUser, l) || l.assigned_to === currentUser.id)) return;
         td.innerHTML = '';
-        td.appendChild(makeSelect(['', ...LEAD_STATUSES], l.status || '', 'Lead status for ' + l.customer_name, v => quickLeadStatus(uid, v), 'Not started'));
+        td.appendChild(makeSelect(LEAD_STATUSES, leadStatusOf(l), 'Lead status for ' + l.customer_name, v => quickLeadStatus(uid, v)));
+        const sc = Array.from(table.querySelectorAll('thead th')).findIndex(th => /^stage$/i.test(th.textContent.trim()));
+        const std = sc >= 0 ? tr.children[sc] : null;
+        if (std){ std.innerHTML = ''; std.appendChild(makeSelect(LEAD_STAGE_LIST, leadStageOf(l), 'Lead stage for ' + l.customer_name, v => quickLeadStage(uid, v))); }
       }
     });
   }
@@ -7347,23 +7436,28 @@ function exportExcel(){
     await saveState(); renderFunnelTable();
     undoToast('Status → ' + status, async () => { f.status = prev; await saveState(); renderFunnelTable(); });
   };
-  window.quickLeadStatus = async function(uid, status){
+  async function leadChange(uid, status, stage){
     const l = leads.find(x => x.uid === uid); if (!l) return;
-    if ((l.status || '') === status) return;
-    const prevStatus = l.status || '', prevDate = l.status_date, prevLen = (l.status_history || []).length;
+    const ps = leadStatusOf(l), pg = leadStageOf(l);
+    if (ps === status && pg === stage) return;
+    let won = null;
+    if (status === 'Won' && (ps !== 'Won' || !l.won_value)){ won = await askLeadWon(l); if (!won){ renderLeadsTable(); return; } }
+    const prev = { status:l.status, stage:l.stage, date:l.status_date, hl:(l.status_history || []).length, wv:l.won_value, wm:l.won_model, wq:l.won_qty };
     const me = { id:currentUser.id, name:currentUser.name || roleLabel(currentUser.role) };
     l.status_history = l.status_history || [];
     if (!l.status_history.length && l.status) l.status_history.push({ status:l.status, date:l.status_date || null, remark:l.remarks || '' });
-    l.status_history.push({ status:status || 'Not started', date:todayISO(), at:nowIso(), by:me.id, by_name:me.name, remark:l.remarks || '' });
-    l.status = status || null; l.status_date = todayISO();
+    l.status_history.push({ status:status + (stage !== 'Not started' ? ' · ' + stage : ''), date:todayISO(), at:nowIso(), by:me.id, by_name:me.name, remark:l.remarks || '' });
+    l.status = status; l.stage = stage; if (ps !== status) l.status_date = todayISO();
+    if (won){ l.won_value = won.value; l.won_model = won.model; l.won_qty = won.qty; }
     await saveState(); renderLeadsTable();
-    undoToast('Lead status → ' + (status || 'Not started'), async () => {
-      // drop the entries we just added, restore the old status
-      l.status_history = l.status_history.slice(0, prevLen);
-      l.status = prevStatus || null; l.status_date = prevDate || null;
+    undoToast('Lead → ' + status + ' · ' + stage, async () => {
+      l.status_history = l.status_history.slice(0, prev.hl); l.status = prev.status; l.stage = prev.stage; l.status_date = prev.date;
+      l.won_value = prev.wv; l.won_model = prev.wm; l.won_qty = prev.wq;
       await saveState(); renderLeadsTable();
     });
-  };
+  }
+  window.quickLeadStatus = (uid, status) => { const l = leads.find(x => x.uid === uid); return l ? leadChange(uid, status, leadStageOf(l)) : null; };
+  window.quickLeadStage = (uid, stage) => { const l = leads.find(x => x.uid === uid); return l ? leadChange(uid, leadStatusOf(l), stage) : null; };
 
   /* ------------------------------------------------------------------
      5. Saved filter views
@@ -7708,11 +7802,14 @@ function exportExcel(){
       tiles.push({ n:overdue.length, l:'Deals past expected closure', d:overdue.length ? AED(overdue.reduce((a, f) => a + (Number(f.value) || 0), 0)) + ' still open' : 'None overdue', tone:overdue.length ? 'bad' : '', go:() => goTab('funnel', setVals({ fltFunnelStatus:'Pending' }, funnelFilterChanged)) });
       tiles.push({ n:thisMonth.length, l:'Deals closing this month', d:thisMonth.length ? AED(thisMonth.reduce((a, f) => a + (Number(f.value) || 0), 0)) + ' to close' : 'None due this month', tone:thisMonth.length ? 'warn' : '', go:() => goTab('funnel', setVals({ fltFunnelStatus:'Pending', fltFunnelYear:ym.slice(0, 4), fltFunnelMonth:ym.slice(5) }, funnelFilterChanged)) });
     }
-    const fresh = myLeads.filter(l => !l.status && (fr || l.assigned_to === me.id));
-    tiles.push({ n:fresh.length, l:'Leads not started', d:fresh.length ? 'Nobody has called yet' : 'All leads touched', tone:fresh.length ? 'bad' : '', go:() => goTab('leads', setVals({ fltLeadsStatus:'unassigned' }, leadsFilterChanged)) });
-    const quiet = myLeads.filter(l => ['Called', 'Emailed', 'Quoted'].includes(l.status) && l.status_date && dayDiff(l.status_date, today) >= 5 && (fr || l.assigned_to === me.id));
+    const fresh = myLeads.filter(l => leadStatusOf(l) === 'Live' && leadStageOf(l) === 'Not started' && (fr || l.assigned_to === me.id));
+    tiles.push({ n:fresh.length, l:'Leads not started', d:fresh.length ? 'Nobody has called yet' : 'All leads touched', tone:fresh.length ? 'bad' : '', go:() => goTab('leads', setVals({ fltLeadsStatus:'Live', fltLeadsStage:'Not started' }, leadsFilterChanged)) });
+    const quiet = myLeads.filter(l => leadStatusOf(l) === 'Live' && leadStageOf(l) !== 'Not started' && l.status_date && dayDiff(l.status_date, today) >= 5 && (fr || l.assigned_to === me.id));
     const oldest = quiet.reduce((a, l) => Math.max(a, dayDiff(l.status_date, today)), 0);
-    tiles.push({ n:quiet.length, l:'Leads gone quiet (5+ days)', d:quiet.length ? 'Oldest: ' + oldest + ' days since update' : 'Follow-ups are current', tone:quiet.length ? 'warn' : '', go:() => goTab('leads', setVals({ fltLeadsStatus:'all' }, leadsFilterChanged)) });
+    tiles.push({ n:quiet.length, l:'Leads gone quiet (5+ days)', d:quiet.length ? 'Oldest: ' + oldest + ' days since update' : 'Follow-ups are current', tone:quiet.length ? 'warn' : '', go:() => goTab('leads', setVals({ fltLeadsStatus:'Live', fltLeadsStage:'all' }, leadsFilterChanged)) });
+
+    const due = myLeads.filter(l => leadStatusOf(l) === 'Live' && l.next_followup && l.next_followup <= today && (fr || l.assigned_to === me.id));
+    tiles.push({ n:due.length, l:'Lead follow-ups due', d:due.length ? 'Due today or overdue' : 'Nothing due', tone:due.length ? 'bad' : '', go:() => goTab('leads', setVals({ fltLeadsStatus:'Live', fltLeadsStage:'all' }, leadsFilterChanged)) });
 
     const dow = new Date().getDay();
     if (dow !== 0 && dow !== 6){
@@ -7749,7 +7846,7 @@ function exportExcel(){
     const search = (tab, inputId, fn, q) => () => goTab(tab, () => { const el = document.getElementById(inputId); if (el){ ['fltStatus','fltVisit','fltFunnelStatus','fltLeadsStatus'].forEach(id => { const x = document.getElementById(id); if (x) x.value = 'all'; }); el.value = q; fn(); } });
     if (visibleTab('requests')) requests.filter(r => fr || r.sales_executive_id === me.id).forEach(r => add('Visit requests', '🗓️', r.customer_name, [r.contact_name, r.mobile_number, r.location, r.approval_status].filter(Boolean).join(' · '), [r.email_address, r.emirate, r.remarks].join(' '), q => search('requests', 'fltSearch', requestsFilterChanged, r.customer_name)()));
     if (visibleTab('funnel')) funnels.filter(f => fr || f.sales_executive_id === me.id).forEach(f => add('Sales funnel', '📈', f.customer_name, [f.business_head, f.brand, f.model, f.status, AED(f.value)].filter(Boolean).join(' · '), [f.contact_person, f.mobile_number, f.email_id, f.location, f.remarks].join(' '), q => search('funnel', 'fltFunnelSearch', funnelFilterChanged, f.customer_name)()));
-    if (visibleTab('leads')) leads.filter(l => canSeeLead(me, l)).forEach(l => add('Leads', '🧲', l.customer_name, [l.contact_name, l.mobile_number, l.status || 'Not started'].filter(Boolean).join(' · '), [l.email, l.requirement, l.remarks].join(' '), q => search('leads', 'fltLeadsSearch', leadsFilterChanged, l.customer_name)()));
+    if (visibleTab('leads')) leads.filter(l => canSeeLead(me, l)).forEach(l => add('Leads', '🧲', l.customer_name, [l.contact_name, l.mobile_number, leadStatusOf(l)].filter(Boolean).join(' · '), [l.email, l.requirement, l.remarks].join(' '), q => search('leads', 'fltLeadsSearch', leadsFilterChanged, l.customer_name)()));
     if (visibleTab('dcr')) dcrEntries.filter(d => fr || d.sales_executive_id === me.id).forEach(d => add('Daily activity', '⚡', d.customer_name, [d.call_type, d.contact_name, d.contact_number, d.date].filter(Boolean).join(' · '), [d.location, d.remarks].join(' '), q => { dpSubState = 'dcr'; goTab('dcr', () => { const el = document.getElementById('fltDcrSearch'); if (el){ el.value = d.customer_name; dcrFilterChanged(); } }); }));
     // quick actions + navigation
     const acts = [];
