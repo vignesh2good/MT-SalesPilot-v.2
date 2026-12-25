@@ -1461,7 +1461,7 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
           <label>Status</label>
           <select id="fltLeadsStatus" onchange="leadsFilterChanged()">
             <option value="all">All statuses</option>
-            <option>Live</option><option>Won</option><option>Hold</option><option>Lost</option>
+            <option>Live</option><option>Won</option><option>Hold</option><option>Lost</option><option>Cancelled</option>
           </select>
         </div>
         <div class="field">
@@ -1962,7 +1962,7 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
       <div class="form-grid">
         <div class="field">
           <label>Status</label>
-          <select id="leadStatus"><option>Live</option><option>Won</option><option>Hold</option><option>Lost</option></select>
+          <select id="leadStatus"><option>Live</option><option>Won</option><option>Hold</option><option>Lost</option><option>Cancelled</option></select>
         </div>
         <div class="field">
           <label>Stage</label>
@@ -5467,7 +5467,7 @@ function openLeadHistory(uid){
   document.getElementById('leadHistoryModal').classList.remove('hidden');
 }
 
-const LEAD_STATUS_LIST = ['Live', 'Won', 'Hold', 'Lost'];
+const LEAD_STATUS_LIST = ['Live', 'Won', 'Hold', 'Lost', 'Cancelled'];
 const LEAD_STAGE_LIST = ['Called', 'Emailed', 'Quoted', 'Follow up Required', 'Not started'];
 // Old leads stored Called/Emailed/Quoted/blank in `status`; read them as Live + a stage.
 function leadStatusOf(l){ const s = (l && l.status) || ''; return LEAD_STATUS_LIST.includes(s) ? s : 'Live'; }
@@ -5493,7 +5493,7 @@ function askLeadWon(l){
 }
 function leadStatusChip(status){
   if (!status) status = 'Live';
-  const map = { Live:'chip-stage2', Hold:'chip-hold', Lost:'chip-declined', Won:'chip-accepted' };
+  const map = { Live:'chip-stage2', Hold:'chip-hold', Lost:'chip-declined', Cancelled:'chip-declined', Won:'chip-accepted' };
   return `<span class="chip ${map[status] || 'chip-pending'}">${escapeHtml(status)}</span>`;
 }
 
@@ -5784,7 +5784,7 @@ async function importLeadsFile(file){
     const wb = XLSX.read(await file.arrayBuffer(), { type:'array', cellDates:true });
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval:'' });
     const pick = (r, ...keys) => { for (const k of keys){ if (r[k] !== undefined && String(r[k]).trim() !== '') return r[k]; } return ''; };
-    const STATUSES = ['Live','Won','Hold','Lost'], STAGES = LEAD_STAGE_LIST;
+    const STATUSES = ['Live','Won','Hold','Lost','Cancelled'], STAGES = LEAD_STAGE_LIST;
     const todayStr = todayISO(), stamp = nowIso();
     const me = { id: currentUser.id, name: currentUser.name || roleLabel(currentUser.role) };
     let imported = 0, skipped = 0, dupes = 0;
@@ -7402,7 +7402,7 @@ function exportExcel(){
      4. Inline status dropdowns (Sales Funnel + Leads)
      ------------------------------------------------------------------ */
   const FUNNEL_STATUSES = ['Pending', 'Won', 'Hold', 'Closed', 'Cancelled'];
-  const LEAD_STATUSES = ['Live', 'Won', 'Hold', 'Lost'];
+  const LEAD_STATUSES = ['Live', 'Won', 'Hold', 'Lost', 'Cancelled'];
   const chipFor = s => ({ Won:'chip-accepted', Cancelled:'chip-lost', Lost:'chip-lost', Hold:'chip-hold', Closed:'chip-closed', Quoted:'chip-quoted', Called:'chip-stage2', Emailed:'chip-stage2', Live:'chip-stage2', 'Follow up Required':'chip-hold' }[s] || 'chip-pending');
 
   function uidFromRow(tr, fnName){
@@ -7816,6 +7816,10 @@ function exportExcel(){
       tiles.push({ n:thisMonth.length, l:'Deals closing this month', d:thisMonth.length ? AED(thisMonth.reduce((a, f) => a + (Number(f.value) || 0), 0)) + ' to close' : 'None due this month', tone:thisMonth.length ? 'warn' : '', go:() => goTab('funnel', setVals({ fltFunnelStatus:'Pending', fltFunnelYear:ym.slice(0, 4), fltFunnelMonth:ym.slice(5) }, funnelFilterChanged)) });
     }
     const fresh = myLeads.filter(l => leadStatusOf(l) === 'Live' && leadStageOf(l) === 'Not started' && (fr || l.assigned_to === me.id));
+    if (tele){
+      const live = myLeads.filter(l => leadStatusOf(l) === 'Live' && (fr || l.assigned_to === me.id || l.created_by === me.id));
+      tiles.push({ n:live.length, l:'Live leads', d:live.length ? 'Open leads in progress' : 'No live leads', tone:live.length ? 'warn' : '', go:() => goTab('leads', setVals({ fltLeadsStatus:'Live', fltLeadsStage:'' }, leadsFilterChanged)) });
+    } else
     tiles.push({ n:fresh.length, l:'Leads not started', d:fresh.length ? 'Nobody has called yet' : 'All leads touched', tone:fresh.length ? 'bad' : '', go:() => goTab('leads', setVals({ fltLeadsStatus:'Live', fltLeadsStage:'Not started' }, leadsFilterChanged)) });
     const quiet = myLeads.filter(l => leadStatusOf(l) === 'Live' && leadStageOf(l) !== 'Not started' && l.status_date && dayDiff(l.status_date, today) >= 5 && (fr || l.assigned_to === me.id));
     const oldest = quiet.reduce((a, l) => Math.max(a, dayDiff(l.status_date, today)), 0);
@@ -8741,6 +8745,15 @@ function exportExcel(){
     if (!rows.length){ alert('Nothing to export for this date.'); return; }
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows, { header:HEAD }), 'Telesales DCR'); XLSX.writeFile(wb, 'telesales-dcr-' + (execName(tc.execId) || 'team').replace(/\s+/g, '-') + '-' + tc.date + '.xlsx');
   }
+  async function exportAll(){
+    await ensureX();
+    const { data, error } = await sb.from('tele_calls').select('*').eq('exec_id', tc.execId).order('call_date', { ascending:true }).order('created_at', { ascending:true }).limit(20000);
+    if (error){ alert('Export failed: ' + error.message); return; }
+    const rows = (data || []).filter(r => r.customer_name || r.mobile).map(rowOut);
+    if (!rows.length){ alert('Nothing to export.'); return; }
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows, { header:HEAD }), 'Telesales DCR');
+    XLSX.writeFile(wb, 'telesales-dcr-' + (execName(tc.execId) || 'team').replace(/\s+/g, '-') + '.xlsx');
+  }
   async function exportMonth(){
     await ensureX(); const ym = tc.date.slice(0, 7); let q = sb.from('tele_calls').select('*').gte('call_date', ym + '-01').lte('call_date', ym + '-31').order('call_date', { ascending:true }).limit(10000);
     q = q.eq('exec_id', tc.execId);
@@ -8771,9 +8784,9 @@ function exportExcel(){
   async function refreshAll(){ renderActions(); await Promise.all([loadRows(), loadCbs()]); renderTeam(); }
   function renderActions(){
     const a = $('tcActions'), ed = canEdit();
-    a.innerHTML = (ed ? '<button type="button" class="btn btn-secondary" id="tcImp">Import Excel</button>' : '') + '<button type="button" class="btn btn-secondary" id="tcExpD">Export day</button><button type="button" class="btn btn-secondary" id="tcExpM">Export month</button>' + (ed ? '<button type="button" class="btn btn-secondary" id="tcTpl">Template</button><button type="button" class="btn btn-primary" id="tcAddTop">+ Add row</button>' : '');
+    a.innerHTML = (ed ? '<button type="button" class="btn btn-secondary" id="tcImp">Import Excel</button>' : '') + '<button type="button" class="btn btn-secondary" id="tcExpD">Export</button>' + (ed ? '<button type="button" class="btn btn-secondary" id="tcTpl">Template</button><button type="button" class="btn btn-primary" id="tcAddTop">+ Add row</button>' : '');
     const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
-    on('tcImp', () => $('tcFile').click()); on('tcExpD', exportDay); on('tcExpM', exportMonth); on('tcTpl', downloadTemplate); on('tcAddTop', () => addRow());
+    on('tcImp', () => $('tcFile').click()); on('tcExpD', exportAll); on('tcTpl', downloadTemplate); on('tcAddTop', () => addRow());
   }
   async function open(){
     mountPanel();
