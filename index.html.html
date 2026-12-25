@@ -869,6 +869,12 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
 
 #musePanel{height:min(500px,calc(100vh - 270px)) !important;min-height:280px}
 @media (max-height:700px){#musePanel{height:calc(100vh - 220px) !important}}
+/* Telesales sheet: scroll inside the sheet (header + S.No stay fixed), not the whole page */
+.tc-wrap{overflow:auto;max-height:calc(100vh - 345px);min-height:260px;overscroll-behavior:contain}
+.tc-table th{z-index:3;box-shadow:0 2px 0 var(--line,#e5e7eb)}
+.tc-table th:first-child,.tc-table td.tc-n{position:sticky;left:0}
+.tc-table th:first-child{z-index:4}
+.tc-table td.tc-n{z-index:2;background:var(--surface,#fff);background-image:linear-gradient(rgba(127,127,127,.06),rgba(127,127,127,.06))}
 
 </style>
 <script>
@@ -1068,7 +1074,7 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
         <div class="section-head" style="margin-bottom:10px;"><h2 style="font-size:14px;" id="trYtdLabel">Year to Date</h2></div>
         <div class="stat-grid sum-rows" id="trYtd"></div>
         <div class="card"><div class="section-head"><h2 style="font-size:15px;">Weekly Commitment &amp; Achievement</h2></div><div id="trWeekly" style="overflow-x:auto;"></div>
-          <p class="subline" style="margin:8px 0 0;">Weeks are entered manually. Targets come from the Targets screen (per working day, Sun&ndash;Fri; leads per month).</p></div>
+          <p class="subline" style="margin:8px 0 0;">Weeks are entered manually. Targets come from the Targets screen (monthly targets; working days Mon&ndash;Sat).</p></div>
       </div>
     </section>
 
@@ -6303,7 +6309,7 @@ const lb = { team:'sales', period:'week', week: 1 };
 const lbPad = n => String(n).padStart(2, '0');
 const lbIso = (y, m, d) => `${y}-${lbPad(m)}-${lbPad(d)}`;
 const lbEom = (y, m) => new Date(y, m, 0).getDate();
-const lbIsWork = dt => dt.getDay() !== 6;           // Sunday–Friday (Saturday = meeting day)
+const lbIsWork = dt => dt.getDay() !== 0;           // Monday–Saturday (Sunday = off)
 function lbWorkdaysInMonth(y, m){ let n = 0; for (let d = 1; d <= lbEom(y, m); d++) if (lbIsWork(new Date(y, m-1, d))) n++; return n || 1; }
 const lbTeamIds = team => executives.filter(x => team === 'tele' ? x.can_distribute_leads : !x.can_distribute_leads);
 const lbComps = team => team === 'tele' ? LB_TELE : LB_SALES;
@@ -7834,7 +7840,7 @@ function exportExcel(){
     }
 
     const dow = new Date().getDay();
-    if (dow !== 0 && dow !== 6){
+    if (dow !== 0){
       if (!fr && !tele){
         const has = dcrEntries.some(d => d.sales_executive_id === me.id && d.date === today);
         tiles.push({ n:has ? 0 : 1, l:'Today’s DCR', d:has ? 'Logged ✓' : 'Nothing logged yet', tone:has ? 'good' : 'warn', go:() => goTab('dcr') });
