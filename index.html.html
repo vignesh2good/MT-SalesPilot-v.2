@@ -5788,10 +5788,24 @@ async function submitLeadForm(e){
 // Telesales passes a lead to a sales executive -> offer a ready email (To: executive, CC: managers/admins).
 async function offerAssignMail(l, assigneeId){
   try {
-    if (typeof isTelesalesUser !== 'function' || !isTelesalesUser() || assigneeId === currentUser.id) return;
-    const to = profilesById[assigneeId]; if (!to || !to.email) return;
+    if (assigneeId === currentUser.id) return;
+    if (!(isTelesalesUser() || isFullRights(currentUser.role))) return;
+    const to = profilesById[assigneeId]; if (!to) return;
+    if (!to.email){ if (window.toast) toast('Email not sent: ' + (to.full_name || 'this user') + ' has no email in their profile', 'warn'); return; }
     const cc = profiles.filter(p => p.status === 'active' && p.email && p.id !== assigneeId && p.id !== currentUser.id && ['manager', 'assistant_manager', 'admin'].includes(p.role)).map(p => p.email);
-    const ok = await confirmDialog('Lead shared with ' + (to.full_name || 'the sales executive') + '. Send an email to them' + (cc.length ? ' with managers in CC' : '') + '?', { okLabel:'Open email' });
+    // 1) send straight from the app through the Supabase Edge Function (send-lead-mail)
+    let why = '';
+    try {
+      const { data, error } = await sb.functions.invoke('send-lead-mail', { body:{ assignee_id:assigneeId, lead:{
+        customer_name:l.customer_name, contact_name:l.contact_name, mobile_number:l.mobile_number, email:l.email, requirement:l.requirement,
+        lead_source:l.lead_source, status:leadStatusOf(l), stage:leadStageOf(l), next_followup:l.next_followup, remarks:l.remarks } } });
+      if (!error && data && data.ok){ if (window.toast) toast('Email sent to ' + (to.full_name || to.email) + (cc.length ? ' (managers in CC)' : ''), 'success'); return; }
+      console.warn('send-lead-mail:', error || (data && data.error));
+      why = (data && data.error) || (error && (error.message || String(error))) || 'unknown error';
+      try { const r = error && error.context; if (r && r.status) why += ' (HTTP ' + r.status + ')'; if (r && r.text){ const t = await r.text(); if (t) why += ' ' + t.slice(0,200); } } catch(_){}
+    } catch (e) { console.warn('send-lead-mail:', e); why = (e && e.message) || String(e); }
+    // 2) fallback: open the user's own mail app
+    const ok = await confirmDialog('Could not send from the app' + (why ? ' [' + why + ']' : '') + '. Lead shared with ' + (to.full_name || 'the sales executive') + '. Send an email to them' + (cc.length ? ' with managers in CC' : '') + '?', { okLabel:'Open email' });
     if (!ok) return;
     const L = ['Hi ' + String(to.full_name || '').split(' ')[0] + ',', '', 'A new lead has been shared with you:', '',
       'Customer: ' + (l.customer_name || '-'), 'Contact person: ' + (l.contact_name || '-'), 'Mobile: ' + (l.mobile_number || '-'), 'Email: ' + (l.email || '-'),
