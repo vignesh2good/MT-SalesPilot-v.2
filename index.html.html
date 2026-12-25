@@ -2413,7 +2413,7 @@ const SPEC_RV_YTD = { table:'review_ytd', pk:['exec_id','yr','kind'],
   norm: r => ({ exec_id:r.exec_id, yr:Number(r.yr), kind:r.kind, target:Number(r.target) || 0, achievement:Number(r.achievement) || 0, deleted:false }),
   apply(r){ rvExec(r.exec_id)[r.kind === 'billing' ? 'ytdBilling' : 'ytdUnits'][String(r.yr)] = { target:Number(r.target) || 0, achievement:Number(r.achievement) || 0 }; } };
 
-// Extra yearly targets per executive: new_customers, tele_calls (per day), tele_leads / tele_closure / tele_database (per month)
+// Extra yearly targets per executive: new_customers, tele_calls (per month), tele_leads / tele_closure / tele_database (per month)
 const SPEC_EXTRA = { table:'target_extras', pk:['exec_id','yr','kind'],
   rows(){
     const out = [];
@@ -6551,7 +6551,7 @@ function teleW(ids, pre, y, m, w, k){ return ids.reduce((a, id) => a + getExtra(
 function teleM(ids, pre, y, m, k){ let t = 0; for (let w = 1; w <= 5; w++) t += teleW(ids, pre, y, m, w, k); return t; }
 function teleMonthTgt(ids, y, m){
   const wd = lbWorkdaysInMonth(y, m), t = { c:0, l:0, w:0, d:0 };
-  ids.forEach(id => { t.c += getExtra(id, String(y), 'tele_calls') * wd; t.l += getExtra(id, String(y), 'tele_leads'); t.w += getExtra(id, String(y), 'tele_closure'); t.d += getExtra(id, String(y), 'tele_database'); });
+  ids.forEach(id => { t.c += getExtra(id, String(y), 'tele_calls_m'); t.l += getExtra(id, String(y), 'tele_leads'); t.w += getExtra(id, String(y), 'tele_closure'); t.d += getExtra(id, String(y), 'tele_database'); });
   TELE_K.forEach(k => { t[k] = Math.round(t[k] * 10) / 10; });
   return t;
 }
@@ -6913,10 +6913,10 @@ function renderTargets(){
   const year = ySel.value, list = tgtExecs(), head = document.getElementById('tgtHead'), body = document.getElementById('tgtYearBody');
   const r2 = n => Math.round(n * 100) / 100;
   if (tgtGroup === 'tele'){
-    document.getElementById('tgtNote').innerHTML = 'Telesales targets: <strong>calls per day</strong>, <strong>qualified leads</strong>, <strong>closures</strong> and <strong>new database added</strong> per month. Set once per year for each Telesales Executive.';
-    head.innerHTML = '<tr><th>Telesales Executive</th><th>Target Calls / Day</th><th>Qualified Leads / Month</th><th>Closure / Month</th><th>New Database Added / Month</th></tr>';
+    document.getElementById('tgtNote').innerHTML = 'Telesales targets: <strong>calls</strong>, <strong>qualified leads</strong>, <strong>closures</strong> and <strong>new database added</strong> per month. Set once per year for each Telesales Executive.';
+    head.innerHTML = '<tr><th>Telesales Executive</th><th>Target Calls / Month</th><th>Qualified Leads / Month</th><th>Closure / Month</th><th>New Database Added / Month</th></tr>';
     const inp = (id, k) => `<td><input class="rv-input" type="number" min="0" step="1" value="${getExtra(id, year, k)}" onchange="extraSet('${id}','${k}',this.value)"></td>`;
-    body.innerHTML = list.length ? list.map(x => `<tr><td><strong>${escapeHtml(x.name)}</strong></td>${inp(x.id,'tele_calls')}${inp(x.id,'tele_leads')}${inp(x.id,'tele_closure')}${inp(x.id,'tele_database')}</tr>`).join('')
+    body.innerHTML = list.length ? list.map(x => `<tr><td><strong>${escapeHtml(x.name)}</strong></td>${inp(x.id,'tele_calls_m')}${inp(x.id,'tele_leads')}${inp(x.id,'tele_closure')}${inp(x.id,'tele_database')}</tr>`).join('')
       : '<tr class="empty-row"><td colspan="5">No Telesales Executives yet. Add one in Users (role: Telesales Executive).</td></tr>';
     return;
   }
@@ -8678,7 +8678,7 @@ function exportExcel(){
     renderChips();
   }
   function renderChips(){
-    const s = summarize(tc.rows), yr = (tc.date || todayStr()).slice(0, 4), tgt = getExtra(tc.execId, yr, 'tele_calls');
+    const s = summarize(tc.rows), yr = (tc.date || todayStr()).slice(0, 4), tgt = dayTgt(tc.execId, yr, (tc.date || todayStr()));
     const part = (l, v) => `<span><b>${v}</b> ${l}</span>`;
     $('tcChips').innerHTML = part('calls' + (tgt ? ' / ' + tgt + ' target' : ''), s.calls) + part('connected', s.connected) + part('interested', s.interested) + part('leads', s.hot) + part('callbacks', s.callbacks) + part('last call', s.last_activity ? hhmm(s.last_activity) : '—');
     const unfinished = tc.rows.filter(r => (r.customer_name || r.mobile) && !r.status).length;
@@ -8717,7 +8717,7 @@ function exportExcel(){
     const nowH = new Date().getHours() + new Date().getMinutes() / 60, live = date === todayStr();
     box.innerHTML = '<div class="card" style="padding:0;overflow-x:auto;margin-bottom:16px;"><div class="section-head" style="padding:12px 14px 0;margin:0;"><h2 style="font-size:14px;">Telesales team — ' + esc(date) + '</h2></div><table class="tc-team"><thead><tr><th>Telesales</th><th>Calls</th><th>Target</th><th>Connected</th><th>Interested</th><th>Hot leads</th><th>Callbacks set</th><th>Callbacks overdue</th><th>7-day calls</th><th>Last activity</th></tr></thead><tbody>' +
       (ids.length ? ids.map(e => {
-        const d = dailyOf(e.id, date), tg = getExtra(e.id, yr, 'tele_calls');
+        const d = dailyOf(e.id, date), tg = dayTgt(e.id, yr, date);
         let idle = '';
         if (live && nowH >= 10 && nowH <= 18.5){ const mins = d.last_activity ? Math.round((Date.now() - new Date(d.last_activity)) / 60000) : null; if (mins === null) idle = '<span class="tc-idle">⚠ no calls yet</span>'; else if (mins >= 60) idle = '<span class="tc-idle">⚠ idle ' + Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm</span>'; }
         return `<tr class="${e.id === tc.execId ? 'sel' : ''}" data-e="${e.id}"><td><b>${esc(e.name)}</b></td><td>${d.calls}</td><td>${tg || '—'}${tg ? ' <small>(' + Math.round(d.calls * 100 / tg) + '%)</small>' : ''}</td><td>${d.connected}</td><td>${d.interested}</td><td>${d.hot}</td><td>${d.callbacks}</td><td class="${overdue[e.id] ? 'bad' : ''}">${overdue[e.id] || 0}</td><td>${wk(e.id)}</td><td>${d.last_activity ? hhmm(d.last_activity) : '—'} ${idle}</td></tr>`;
@@ -8836,6 +8836,7 @@ function exportExcel(){
     setInterval(() => { if (isTele() && !document.hidden && !tableMissing){ tc.execId = tc.execId || currentUser.id; if (tc.execId === currentUser.id) loadCbs(); } }, 300000);
     if (isTele()){ tc.execId = currentUser.id; setTimeout(loadCbs, 1200); }
   }
+  function dayTgt(id, yr, date){ const m = +String(date).slice(5, 7), mt = getExtra(id, yr, 'tele_calls_m'); return mt ? Math.round(mt / Math.max(1, lbWorkdaysInMonth(+yr, m))) : 0; }
   function dueToday(){
     const end = new Date(); end.setHours(23, 59, 59, 999);
     const l = tc.cbs.filter(c => new Date(c.callback_at) <= end && c.exec_id === currentUser.id);
