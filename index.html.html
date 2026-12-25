@@ -1088,7 +1088,7 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
         <div class="section-head" style="margin-bottom:10px;"><h2 style="font-size:14px;" id="trYtdLabel">Year to Date</h2></div>
         <div class="stat-grid sum-rows" id="trYtd"></div>
         <div class="card"><div class="section-head"><h2 style="font-size:15px;">Weekly Commitment &amp; Achievement</h2></div><div id="trWeekly" style="overflow-x:auto;"></div>
-          <p class="subline" style="margin:8px 0 0;">Weeks are entered manually. Targets come from the Targets screen (monthly targets; working days Mon&ndash;Sat).</p></div>
+          <p class="subline" style="margin:8px 0 0;">Weeks are entered manually (commitment and achievement). Targets come from the Targets screen (monthly).</p></div>
       </div>
     </section>
 
@@ -1556,7 +1556,11 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
       </div>
 
       <div class="card">
-        <div class="section-head"><h2>3. Weekly DCR Report (incl. Telesale)</h2></div>
+        <div class="section-head" style="flex-wrap:wrap;gap:10px;"><h2>3. DCR Report</h2>
+          <div style="display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap;">
+            <label class="subline" for="consDcrFrom" style="margin:0;">From</label><input type="date" id="consDcrFrom" onchange="renderConsDcrTable()">
+            <label class="subline" for="consDcrTo" style="margin:0;">To</label><input type="date" id="consDcrTo" onchange="renderConsDcrTable()">
+          </div></div>
         <div id="consDcrTableWrap" style="overflow-x:auto;"></div>
       </div>
     </section>
@@ -5982,11 +5986,24 @@ function initConsolidatedPeriodDefaults(){
   yearSel.innerHTML = years.map(y=>`<option value="${y}">${y}</option>`).join('');
   document.getElementById('consMonthSelect').value = month;
   yearSel.value = years.includes(String(now.getFullYear())) ? String(now.getFullYear()) : years[0];
+  setConsDcrDefaults();
 }
 function getConsPeriod(){
   return `${document.getElementById('consYearSelect').value}-${document.getElementById('consMonthSelect').value}`;
 }
-function onConsPeriodChange(){ renderConsolidatedDashboard(); }
+function setConsDcrDefaults(){
+  const ym = getConsPeriod(), y = +ym.slice(0, 4), m = +ym.slice(5, 7), last = new Date(y, m, 0).getDate();
+  const t = new Date(), cur = t.getFullYear() === y && t.getMonth() + 1 === m;
+  document.getElementById('consDcrFrom').value = ym + '-01';
+  document.getElementById('consDcrTo').value = ym + '-' + String(cur ? t.getDate() : last).padStart(2, '0');
+}
+function consDcrRange(){
+  const f = document.getElementById('consDcrFrom'), t = document.getElementById('consDcrTo');
+  if (!f.value || !t.value) setConsDcrDefaults();
+  let a = f.value, b = t.value; if (a > b){ const x = a; a = b; b = x; }
+  return [a, b];
+}
+function onConsPeriodChange(){ setConsDcrDefaults(); renderConsolidatedDashboard(); }
 function selectConsWeek(w){
   consSelectedWeek = w;
   renderConsolidatedWeekSelector();
@@ -6156,9 +6173,8 @@ function renderConsMonthlyTable(){
 // instead of a single customer visit, matching how the DCR tab itself
 // already treats them (see renderDcrMiniDashboard / toggleDcrCallTypeFields).
 function consDcrRows(){
-  const ym = getConsPeriod();
-  const w = consSelectedWeek;
-  const weekEntries = dcrEntries.filter(d => dateInConsWeek(d.date, ym, w));
+  const [from, to] = consDcrRange();
+  const weekEntries = dcrEntries.filter(d => d.date >= from && d.date <= to);
   return salesExecs().map(ex => {
     const own = weekEntries.filter(d => d.sales_executive_id === ex.id);
     const byType = {};
@@ -6181,51 +6197,33 @@ function consDcrRows(){
 }
 function renderConsDcrTable(){
   const wrap = document.getElementById('consDcrTableWrap');
-  if (executives.length === 0){
+  if (salesExecs().length === 0){
     wrap.innerHTML = `<p class="subline" style="padding:20px;">No sales executives yet.</p>`;
     return;
   }
-  const ym = getConsPeriod();
-  const w = consSelectedWeek;
+  const [from, to] = consDcrRange();
   const rows = consDcrRows();
-  const totals = { total:0, coldEmail:0, coldCall:0, followupCall:0, followupEmail:0, byType:{} };
+  const totals = { total:0, byType:{} };
   DCR_CALL_TYPES.forEach(t => totals.byType[t] = 0);
-  rows.forEach(r => {
-    totals.total += r.total;
-    totals.coldEmail += r.coldEmail; totals.coldCall += r.coldCall;
-    totals.followupCall += r.followupCall; totals.followupEmail += r.followupEmail;
-    DCR_CALL_TYPES.forEach(t => totals.byType[t] += r.byType[t]);
-  });
-  const dayLabel = w==='Week 5' ? '29–31' : (w==='Week 1'?'1–7':w==='Week 2'?'8–14':w==='Week 3'?'15–21':'22–28');
-
+  rows.forEach(r => { totals.total += r.total; DCR_CALL_TYPES.forEach(t => totals.byType[t] += r.byType[t]); });
+  const dmy = iso => iso.split('-').reverse().join('/');
   wrap.innerHTML = `
     <table>
-      <thead>
-        <tr><th rowspan="2">Sales Executive</th><th colspan="${DCR_CALL_TYPES.length}">Field Calls</th><th colspan="4">Telesale</th><th rowspan="2">Total Activities</th></tr>
-        <tr>${DCR_CALL_TYPES.map(t=>`<th>${t}</th>`).join('')}<th>Cold Email Sent</th><th>Cold Phone Call</th><th>Follow up Call</th><th>Follow up Email</th></tr>
-      </thead>
+      <thead><tr><th>Sales Executive</th>${DCR_CALL_TYPES.map(t=>`<th>${t}</th>`).join('')}<th>Total Activities</th></tr></thead>
       <tbody>
         ${rows.map(r => `<tr>
           <td><strong>${escapeHtml(r.name)}</strong></td>
           ${DCR_CALL_TYPES.map(t=>`<td class="mono">${r.byType[t]}</td>`).join('')}
-          <td class="mono">${r.coldEmail}</td>
-          <td class="mono">${r.coldCall}</td>
-          <td class="mono">${r.followupCall}</td>
-          <td class="mono">${r.followupEmail}</td>
           <td class="mono"><strong>${r.total}</strong></td>
         </tr>`).join('')}
         <tr style="font-weight:700;background:var(--cloud);">
           <td>Total</td>
           ${DCR_CALL_TYPES.map(t=>`<td class="mono">${totals.byType[t]}</td>`).join('')}
-          <td class="mono">${totals.coldEmail}</td>
-          <td class="mono">${totals.coldCall}</td>
-          <td class="mono">${totals.followupCall}</td>
-          <td class="mono">${totals.followupEmail}</td>
           <td class="mono">${totals.total}</td>
         </tr>
       </tbody>
     </table>
-    <p class="subline" style="padding:12px 16px;">Showing ${w} (days ${dayLabel}) of ${formatClosureMonth(ym)}. Telesale columns are counts of Cold Email Sent / Cold Phone Call / Follow up Call / Follow up Email logged that week, same as the Telesale summary entries in the DCR tab.</p>
+    <p class="subline" style="padding:12px 16px;">DCR entries from ${dmy(from)} to ${dmy(to)}.</p>
   `;
 }
 
@@ -6249,10 +6247,6 @@ function exportConsolidatedExcel(){
   const dcrRows = consDcrRows().map(r => {
     const row = { 'Sales Executive': r.name };
     DCR_CALL_TYPES.forEach(t => row[t] = r.byType[t]);
-    row['Telesale Cold Email Sent'] = r.coldEmail;
-    row['Telesale Cold Phone Call'] = r.coldCall;
-    row['Telesale Follow up Call'] = r.followupCall;
-    row['Telesale Follow up Email'] = r.followupEmail;
     row['Total Activities'] = r.total;
     return row;
   });
@@ -6260,7 +6254,7 @@ function exportConsolidatedExcel(){
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(weeklyRows), `Weekly ${w}`.slice(0,31));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(monthlyRows), 'Monthly Target-Achv');
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dcrRows), `DCR ${w}`.slice(0,31));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dcrRows), 'DCR ' + consDcrRange().join(' to ').replace(/-/g, '').slice(0,26));
   XLSX.writeFile(wb, `consolidated-dashboard-${ym}.xlsx`);
 }
 
@@ -6338,9 +6332,10 @@ const LB_SALES = [
   { k:'collection',l:'Collection',    w:15, aed:true, title:'Collection King',     icon:'🏦' },
 ];
 const LB_TELE = [
-  { k:'leads',  l:'New Leads', w:50, title:'Lead Machine', icon:'🧲' },
-  { k:'calls',  l:'Calls',     w:30, title:'Call Warrior', icon:'📞' },
-  { k:'emails', l:'Emails',    w:20, title:'Email Pro',    icon:'✉️' },
+  { k:'calls',    l:'Calls',           w:35, title:'Call Warrior',     icon:'📞' },
+  { k:'leads',    l:'Qualified Leads', w:30, title:'Lead Machine',     icon:'🧲' },
+  { k:'closures', l:'Closures',        w:25, title:'Closer',           icon:'🏆' },
+  { k:'db',       l:'New Database',    w:10, title:'Database Builder', icon:'🗂️' },
 ];
 const lb = { team:'sales', period:'week', week: 1 };
 const lbPad = n => String(n).padStart(2, '0');
@@ -6379,10 +6374,12 @@ function lbSalesRow(id, p, y, m, w){
 }
 function lbTeleRow(id, p, y, m, w){
   const ids = [id], r1 = v => Math.round(v * 10) / 10;
-  if (p === 'week')
-    return { leads:{ach:teleW(ids,'ta',y,m,w,'l'), base:teleW(ids,'tc',y,m,w,'l')}, calls:{ach:teleW(ids,'ta',y,m,w,'c'), base:teleW(ids,'tc',y,m,w,'c')}, emails:{ach:teleW(ids,'ta',y,m,w,'e'), base:teleW(ids,'tc',y,m,w,'e')} };
+  const MAP = { calls:'c', leads:'l', closures:'w', db:'d' };
+  const o = {};
+  if (p === 'week'){ Object.keys(MAP).forEach(n => { o[n] = { ach:teleW(ids, 'ta', y, m, w, MAP[n]), base:teleW(ids, 'tc', y, m, w, MAP[n]) }; }); return o; }
   const R = teleTotals(ids, y, p === 'month' ? m : 1, m);
-  return { leads:{ach:R.al, base:r1(R.tl)}, calls:{ach:R.ac, base:R.tc}, emails:{ach:R.ae, base:R.te} };
+  Object.keys(MAP).forEach(n => { o[n] = { ach:R['a' + MAP[n]], base:r1(R['t' + MAP[n]]) }; });
+  return o;
 }
 function lbBoard(team, p, y, m, w){
   const comps = lbComps(team);
@@ -6463,6 +6460,7 @@ function lbHtml(big){
 }
 // ================= My Target Alerts (Home) — own data only, sales executives & telesales =================
 function renderTargetAlert(){
+  if (typeof teleMemoClear === 'function') teleMemoClear();
   const el = document.getElementById('homeTargetAlert'); if (!el) return;
   if (!currentUser || isFullRights(currentUser.role) || currentUser.role !== 'sales_executive'){ el.innerHTML = ''; return; }
   const id = currentUser.id, tele = isTelesalesUser();
@@ -6510,6 +6508,7 @@ function lbToggleAll(){
   scheduleDebouncedSave(); renderLeaderboard();
 }
 function renderLeaderboard(){
+  if (typeof teleMemoClear === 'function') teleMemoClear();
   const el = document.getElementById('homeLeaderboard'); if (!el) return;
   const isAdmin = !!currentUser && currentUser.role === 'admin', shown = lbShownToAll();
   if (!isAdmin && !shown){ el.innerHTML = ''; return; }
@@ -6590,7 +6589,24 @@ function teleAct(ids, s, e){
 }
 // weekly figures are typed by the team: commitment (tc_) and achievement (ta_); k: c = calls, e = emails, l = leads
 const teleKey = (pre, m, w, k) => pre + '_' + lbPad(m) + '_' + w + '_' + k;
-function teleW(ids, pre, y, m, w, k){ return ids.reduce((a, id) => a + getExtra(id, String(y), teleKey(pre, m, w, k)), 0); }
+// Weekly commitment ('tc') and achievement ('ta') are both typed by the telesales team and counted in the month / YTD totals.
+const teleAchMap = { c:'calls', l:'leads', w:'won', d:'db' };
+let teleMemo = new Map();
+function teleMemoClear(){ teleMemo = new Map(); }
+function teleAchWeek(ids, y, m, w, k){
+  const key = ids.join(',') + '|' + y + '|' + m + '|' + w;
+  let a = teleMemo.get(key);
+  if (!a){
+    const rg = CONS_WEEK_DAY_RANGES['Week ' + w] || [1, 31], last = lbEom(y, m);
+    if (rg[0] > last) a = { calls:0, leads:0, won:0, db:0 };
+    else a = teleAct(ids, new Date(y, m - 1, rg[0]), new Date(y, m - 1, Math.min(rg[1], last)));
+    teleMemo.set(key, a);
+  }
+  return a[teleAchMap[k]] || 0;
+}
+function teleW(ids, pre, y, m, w, k){
+  return ids.reduce((a, id) => a + getExtra(id, String(y), teleKey(pre, m, w, k)), 0);
+}
 function teleM(ids, pre, y, m, k){ let t = 0; for (let w = 1; w <= 5; w++) t += teleW(ids, pre, y, m, w, k); return t; }
 function teleMonthTgt(ids, y, m){
   const wd = lbWorkdaysInMonth(y, m), t = { c:0, l:0, w:0, d:0 };
@@ -6616,6 +6632,7 @@ function teleTotals(ids, y, from, to){
 }
 function trSub(w){ tr.sub = w; renderTele(); }
 function renderTele(){
+  teleMemoClear();
   const full = isFullRights(currentUser.role);
   document.getElementById('trUserField').classList.toggle('hidden', !full);
   if (full){
@@ -8702,7 +8719,6 @@ function exportExcel(){
       '</div>' +
       '<div id="tcChips" class="tc-strip"></div>' +
       '<div id="tcTeam"></div>' +
-      '<div id="tcCbs"></div>' +
       '<div class="card" style="padding:0;"><div class="tc-wrap"><table class="tc-table"><thead><tr><th>S.No</th><th>Date</th><th>Call Type</th><th>Mode</th><th>Source</th><th>Customer Name</th><th>Contact Person</th><th>Email ID</th><th>Mobile Number</th><th>Landline Number</th><th>Status</th><th>Call Back Date</th><th>Remarks</th><th></th></tr></thead><tbody id="tcBody"></tbody></table></div>' +
       '<div class="tc-foot" id="tcFoot"></div></div>' +
       '<input type="file" id="tcFile" accept=".xlsx,.xls,.csv" class="hidden">';
@@ -8787,7 +8803,7 @@ function exportExcel(){
     if (unfinished && $('tcFoot')) $('tcFoot').insertAdjacentHTML('beforeend', `<span class="tc-unf">⚠ ${unfinished} row${unfinished > 1 ? 's' : ''} without a status are not counted yet</span>`);
   }
   function renderCbs(){
-    const box = $('tcCbs'); if (!box) return;
+    const box = $('tcCbs'); if (!box) return;   // callback box removed from the sheet; reminders live on the Home tile
     if (!tc.cbs.length){ box.innerHTML = ''; return; }
     const now = Date.now(), ed = canEdit();
     box.innerHTML = '<div class="card tc-cbcard"><div class="section-head" style="margin-bottom:8px;"><h2 style="font-size:14px;">⏰ Callbacks (' + tc.cbs.length + ')</h2></div>' +
@@ -8955,6 +8971,10 @@ function exportExcel(){
     const l = tc.cbs.filter(c => new Date(c.callback_at) <= end && c.exec_id === currentUser.id);
     return { n:l.length, first:l[0] ? Object.assign({ time:hhmm(l[0].callback_at) }, l[0]) : null };
   }
+  addEventListener('beforeunload', e => {
+    const unsaved = tc.rows.some(r => r._dirty || r._saving) || (typeof saveInFlight !== 'undefined' && saveInFlight > 0);
+    if (unsaved){ e.preventDefault(); e.returnValue = ''; }
+  });
   window.__mtTele = { goTele, dueToday, init, open, applyBar, teleDaily:() => teleDaily };
 })();
 
