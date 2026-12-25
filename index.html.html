@@ -1076,7 +1076,7 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
         <div class="field"><label>Year</label><select id="trYear" onchange="tr.year=this.value;renderTele()"></select></div>
         <div class="field"><label>Month</label><select id="trMonth" onchange="tr.month=this.value;renderTele()"></select></div>
         <div class="filter-actions" style="margin-left:auto;display:flex;gap:6px;">
-          <button type="button" class="btn btn-secondary hidden" id="trSubTele" onclick="switchTab('dcr'); dpSub('tele')">📞 Telesales DCR</button>
+          <button type="button" class="btn btn-secondary hidden" id="trSubTele" onclick="__mtTele.goTele()">📞 Telesales DCR</button>
           <button type="button" class="btn btn-secondary" id="trSubRev" onclick="trSub('rev')">Review</button>
           <button type="button" class="btn btn-primary" id="trSubDash" onclick="trSub('dash')">Dashboard</button>
         </div>
@@ -3823,13 +3823,13 @@ function populateFunnelExecSelect(){
   populateFunnelYearFilter();
   const fltSel = document.getElementById('fltFunnelExec');
   const prevFilterVal = fltSel.value || 'all';
-  fltSel.innerHTML = `<option value="all">All executives</option>` + executives.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
-  fltSel.value = executives.some(e=>e.id===prevFilterVal) ? prevFilterVal : 'all';
+  fltSel.innerHTML = `<option value="all">All executives</option>` + salesExecs().map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
+  fltSel.value = salesExecs().some(e=>e.id===prevFilterVal) ? prevFilterVal : 'all';
 
   const fnSel = document.getElementById('fnExec');
   const prevFormVal = fnSel.value;
-  fnSel.innerHTML = executives.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
-  if (executives.some(e=>e.id===prevFormVal)) fnSel.value = prevFormVal;
+  fnSel.innerHTML = salesExecs().map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
+  if (salesExecs().some(e=>e.id===prevFormVal)) fnSel.value = prevFormVal;
 }
 
 function resetFunnelFilters(){
@@ -4713,13 +4713,13 @@ async function importReviewFile(file){
 function populateDcrExecSelect(){
   const fltSel = document.getElementById('fltDcrExec');
   const prevFilterVal = fltSel.value || 'all';
-  fltSel.innerHTML = `<option value="all">All executives</option>` + executives.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
-  fltSel.value = executives.some(e=>e.id===prevFilterVal) ? prevFilterVal : 'all';
+  fltSel.innerHTML = `<option value="all">All executives</option>` + salesExecs().map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
+  fltSel.value = salesExecs().some(e=>e.id===prevFilterVal) ? prevFilterVal : 'all';
 
   const dcrSel = document.getElementById('dcrExec');
   const prevFormVal = dcrSel.value;
-  dcrSel.innerHTML = executives.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
-  if (executives.some(e=>e.id===prevFormVal)) dcrSel.value = prevFormVal;
+  dcrSel.innerHTML = salesExecs().map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
+  if (salesExecs().some(e=>e.id===prevFormVal)) dcrSel.value = prevFormVal;
 }
 
 function resetDcrFilters(){
@@ -4758,8 +4758,8 @@ function renderDcrMiniDashboard(){
   document.getElementById('dcrTodayLabel').textContent = 'Today';
   document.getElementById('dcrMonthLabel').textContent = 'This month';
   const fr = isFullRights(currentUser.role);
-  document.querySelector('.dcr-sum').classList.toggle('no-tele', !fr && !isTelesalesUser());
-  const all = dcrEntries.concat(window.teleDcrRows ? teleDcrRows() : []).filter(d => fr || d.sales_executive_id === currentUser.id);
+  document.querySelector('.dcr-sum').classList.add('no-tele');
+  const all = dcrEntries.filter(d => fr || d.sales_executive_id === currentUser.id);
   const sum = rows => {
     const o = { call:0, visit:0, email:0, ce:0, cc:0, fc:0, fe:0 }; let other = 0;
     rows.forEach(d => {
@@ -5054,7 +5054,7 @@ async function importDcrFile(file){
 // that same day.
 function calcDpActivityFromDcr(execId, date){
   let directCalls = 0, telesaleTotal = 0;
-  dcrEntries.concat(window.teleDcrRows ? teleDcrRows() : []).forEach(d => {
+  dcrEntries.forEach(d => {
     if (d.sales_executive_id !== execId || d.date !== date) return;
     if (d.call_type === 'Telesale'){
       telesaleTotal += Number(d.cold_email_sent||0) + Number(d.cold_phone_call||0) + Number(d.followup_call||0) + Number(d.followup_email||0);
@@ -5076,13 +5076,13 @@ function recalcDpActivity(){
 function populateDpExecSelect(){
   const fltSel = document.getElementById('fltDpExec');
   const prevFilterVal = fltSel.value || 'all';
-  fltSel.innerHTML = `<option value="all">All executives</option>` + executives.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
-  fltSel.value = executives.some(e=>e.id===prevFilterVal) ? prevFilterVal : 'all';
+  fltSel.innerHTML = `<option value="all">All executives</option>` + salesExecs().map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
+  fltSel.value = salesExecs().some(e=>e.id===prevFilterVal) ? prevFilterVal : 'all';
 
   const dpSel = document.getElementById('dpExec');
   const prevFormVal = dpSel.value;
-  dpSel.innerHTML = executives.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
-  if (executives.some(e=>e.id===prevFormVal)) dpSel.value = prevFormVal;
+  dpSel.innerHTML = salesExecs().map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
+  if (salesExecs().some(e=>e.id===prevFormVal)) dpSel.value = prevFormVal;
 }
 function populateDpYearFilter(){
   const sel = document.getElementById('fltDpYear');
@@ -5151,7 +5151,7 @@ function sumDpRows(rows){
 function dpLeadTarget(){
   const full = isFullRights(currentUser.role);
   let ids = [currentUser.id];
-  if (full){ const f = document.getElementById('fltDpExec').value; ids = f !== 'all' ? [f] : executives.map(x => x.id); }
+  if (full){ const f = document.getElementById('fltDpExec').value; ids = f !== 'all' ? [f] : salesExecs().map(x => x.id); }
   const yr = String(new Date().getFullYear());
   return ids.reduce((a, id) => a + getExtra(id, yr, 'tele_leads'), 0);
 }
@@ -5921,7 +5921,7 @@ function renderDashboard(){
     <div class="stat-card"><div class="stat-label">Win Rate</div><div class="stat-num">${winRate}%</div><div class="stat-sub">of decided deals</div></div>
   `;
 
-  const byExec = executives.map(ex => {
+  const byExec = salesExecs().map(ex => {
     const own = funnels.filter(f=>f.sales_executive_id===ex.id);
     const open = own.filter(f=>openStatuses.includes(f.status)).reduce((s,f)=>s+Number(f.value||0),0);
     const won = own.filter(f=>f.status==='Won').reduce((s,f)=>s+Number(f.value||0),0);
@@ -6016,7 +6016,7 @@ function renderConsolidatedDashboard(){
 function consWeeklyRows(){
   const ym = getConsPeriod();
   const w = consSelectedWeek;
-  return executives.map(ex => {
+  return salesExecs().map(ex => {
     const month = getMonthReview(ex.id, ym);
     const wk = month.weeks[w];
     return {
@@ -6079,7 +6079,7 @@ function renderConsWeeklyTable(){
 // ----- Report 2: Current Month Target & Achievement -----
 function consMonthlyRows(){
   const ym = getConsPeriod();
-  return executives.map(ex => {
+  return salesExecs().map(ex => {
     const month = getMonthReview(ex.id, ym);
     const t = month.targets;
     let billingAchieve = 0, machineAchieve = 0, collCommit = 0, collAchieve = 0;
@@ -6158,8 +6158,8 @@ function renderConsMonthlyTable(){
 function consDcrRows(){
   const ym = getConsPeriod();
   const w = consSelectedWeek;
-  const weekEntries = dcrEntries.concat(window.teleDcrRows ? teleDcrRows() : []).filter(d => dateInConsWeek(d.date, ym, w));
-  return executives.map(ex => {
+  const weekEntries = dcrEntries.filter(d => dateInConsWeek(d.date, ym, w));
+  return salesExecs().map(ex => {
     const own = weekEntries.filter(d => d.sales_executive_id === ex.id);
     const byType = {};
     DCR_CALL_TYPES.forEach(t => byType[t] = 0);
@@ -7850,9 +7850,13 @@ function exportExcel(){
       const n = requests.filter(r => r.approval_status === 'Pending Manager Approval').length;
       tiles.push({ n, l:'Pending approvals', d:n ? 'Visit requests waiting for you' : 'Nothing waiting', tone:n ? 'bad' : '', go:() => goTab('requests', setVals({ fltStatus:'Pending Manager Approval' }, requestsFilterChanged)) });
     }
+    if (fr){
+      const lv = myLeads.filter(l => leadStatusOf(l) === 'Live');
+      tiles.push({ n:lv.length, l:'Open Live leads', d:lv.length ? 'Leads in progress' : 'No live leads', tone:lv.length ? 'warn' : '', go:() => goTab('leads', setVals({ fltLeadsStatus:'Live', fltLeadsStage:'' }, leadsFilterChanged)) });
+    }
     if (!tele){
       const wk = myReq.filter(r => r.approval_status === 'Accepted' && r.visit_status === 'Pending' && r.appointment_date && dayDiff(today, r.appointment_date) >= 0 && dayDiff(today, r.appointment_date) <= 7).sort((a, b) => a.appointment_date.localeCompare(b.appointment_date));
-      tiles.push({ n:wk.length, l:'Visits in the next 7 days', d:wk.length ? 'Next: ' + trunc(wk[0].customer_name, 22) + ' · ' + wk[0].appointment_date.slice(5) : 'No visits booked', tone:wk.length ? 'warn' : '', go:() => goTab('requests', setVals({ fltStatus:'Accepted', fltVisit:'Pending' }, requestsFilterChanged)) });
+      if (!fr) tiles.push({ n:wk.length, l:'Visits in the next 7 days', d:wk.length ? 'Next: ' + trunc(wk[0].customer_name, 22) + ' · ' + wk[0].appointment_date.slice(5) : 'No visits booked', tone:wk.length ? 'warn' : '', go:() => goTab('requests', setVals({ fltStatus:'Accepted', fltVisit:'Pending' }, requestsFilterChanged)) });
       const overdue = myFun.filter(f => f.status === 'Pending' && f.expected_closure_month && f.expected_closure_month < ym);
       const thisMonth = myFun.filter(f => f.status === 'Pending' && f.expected_closure_month === ym);
       tiles.push({ n:overdue.length, l:'Deals past expected closure', d:overdue.length ? AED(overdue.reduce((a, f) => a + (Number(f.value) || 0), 0)) + ' still open' : 'None overdue', tone:overdue.length ? 'bad' : '', go:() => goTab('funnel', setVals({ fltFunnelStatus:'Pending' }, funnelFilterChanged)) });
@@ -8896,13 +8900,14 @@ function exportExcel(){
 
   /* ---------- wiring: the sheet IS the telesales person's DCR ---------- */
   // Telesales: the DCR tab shows only this sheet. Managers: DCR | Telesales DCR switch. Sales executives: unchanged.
-  let curTab = '';
+  let curTab = '', keepTele = false;
+  function goTele(){ keepTele = true; try { switchTab('dcr'); } finally { keepTele = false; } dpSub('tele'); }
   function applyBar(){
     const tele = isTele(), mgr = !!currentUser && isFullRights(currentUser.role);
     document.body.classList.toggle('tc-tele', tele);
     const tb = $('tabDcr'); if (tb){ if (!tb.dataset.orig) tb.dataset.orig = tb.textContent; tb.textContent = 'DCR'; }
     const bar = $('dpSubBar'); if (!bar) return;
-    bar.classList.toggle('hidden', !mgr || curTab !== 'dcr');
+    bar.classList.add('hidden');
     $('dpSubDp').classList.add('hidden');
     $('dpSubTele').classList.toggle('hidden', !mgr);
   }
@@ -8919,7 +8924,7 @@ function exportExcel(){
       applyBar(); open();
     };
     const sw = switchTab;
-    switchTab = function(tab){ curTab = tab === 'dailyperf' ? 'dcr' : tab; const r = sw.apply(this, arguments); const pt = $('panelTele'); if (pt && tab !== 'dcr' && tab !== 'dailyperf') pt.classList.add('hidden'); applyBar(); return r; };
+    switchTab = function(tab){ curTab = tab === 'dailyperf' ? 'dcr' : tab; if (curTab === 'dcr' && !keepTele && !isTele()) dpSubState = 'dcr'; const r = sw.apply(this, arguments); const pt = $('panelTele'); if (pt && tab !== 'dcr' && tab !== 'dailyperf') pt.classList.add('hidden'); applyBar(); return r; };
     const ra = applyRoleTabs;
     applyRoleTabs = function(){ ra.apply(this, arguments); applyBar(); };
   })();
@@ -8950,7 +8955,7 @@ function exportExcel(){
     const l = tc.cbs.filter(c => new Date(c.callback_at) <= end && c.exec_id === currentUser.id);
     return { n:l.length, first:l[0] ? Object.assign({ time:hhmm(l[0].callback_at) }, l[0]) : null };
   }
-  window.__mtTele = { dueToday, init, open, applyBar, teleDaily:() => teleDaily };
+  window.__mtTele = { goTele, dueToday, init, open, applyBar, teleDaily:() => teleDaily };
 })();
 
 </script>
