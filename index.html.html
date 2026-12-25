@@ -1076,6 +1076,7 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
         <div class="field"><label>Year</label><select id="trYear" onchange="tr.year=this.value;renderTele()"></select></div>
         <div class="field"><label>Month</label><select id="trMonth" onchange="tr.month=this.value;renderTele()"></select></div>
         <div class="filter-actions" style="margin-left:auto;display:flex;gap:6px;">
+          <button type="button" class="btn btn-secondary hidden" id="trSubTele" onclick="switchTab('dcr'); dpSub('tele')">📞 Telesales DCR</button>
           <button type="button" class="btn btn-secondary" id="trSubRev" onclick="trSub('rev')">Review</button>
           <button type="button" class="btn btn-primary" id="trSubDash" onclick="trSub('dash')">Dashboard</button>
         </div>
@@ -3182,6 +3183,8 @@ function applyRoleTabs(){
   const w = document.getElementById('homeToolkitWidget'); if (w) w.classList.toggle('hidden', tele);
   const showTele = tele || isFullRights(currentUser.role);
   ['tabTeleReview'].forEach(id => document.getElementById(id).classList.toggle('hidden', !showTele));
+  const trb = document.getElementById('tabTeleReview'); if (trb) trb.textContent = tele ? 'Performance Dashboard' : 'Telesales Dashboard';
+  const trt = document.getElementById('trSubTele'); if (trt) trt.classList.toggle('hidden', tele || !isFullRights(currentUser.role));
 }
 function switchTab(tab){
   if (isTelesalesUser() && TELE_BLOCKED.includes(tab)) tab = 'home';
@@ -7917,7 +7920,7 @@ function exportExcel(){
     if (visibleTab('funnel')) acts.push(['New funnel entry', '➕', () => goTab('funnel', () => openFunnelModal())]);
     if (visibleTab('dcr')) acts.push(['Log daily activity (DCR)', '➕', () => { dpSubState = 'dcr'; goTab('dcr', () => openDcrModal()); }]);
     acts.forEach(a => items.push({ group:'Quick actions', icon:a[1], title:a[0], sub:'', text:a[0].toLowerCase() + ' new add create', run:a[2] }));
-    TAB_LABELS.filter(([t]) => visibleTab(t)).forEach(([t, l]) => items.push({ group:'Go to', icon:'↗', title:l, sub:'', text:('go to open ' + l).toLowerCase(), run:() => goTab(t) }));
+    TAB_LABELS.filter(([t]) => visibleTab(t)).forEach(([t, l]) => items.push({ group:'Go to', icon:'↗', title:(t === 'teleReview' ? document.getElementById('tabTeleReview').textContent : l), sub:'', text:('go to open ' + l).toLowerCase(), run:() => goTab(t) }));
     return items;
   }
   function openSearch(){
@@ -8893,12 +8896,13 @@ function exportExcel(){
 
   /* ---------- wiring: the sheet IS the telesales person's DCR ---------- */
   // Telesales: the DCR tab shows only this sheet. Managers: DCR | Telesales DCR switch. Sales executives: unchanged.
+  let curTab = '';
   function applyBar(){
     const tele = isTele(), mgr = !!currentUser && isFullRights(currentUser.role);
     document.body.classList.toggle('tc-tele', tele);
     const tb = $('tabDcr'); if (tb){ if (!tb.dataset.orig) tb.dataset.orig = tb.textContent; tb.textContent = 'DCR'; }
     const bar = $('dpSubBar'); if (!bar) return;
-    bar.classList.toggle('hidden', !mgr);
+    bar.classList.toggle('hidden', !mgr || curTab !== 'dcr');
     $('dpSubDp').classList.add('hidden');
     $('dpSubTele').classList.toggle('hidden', !mgr);
   }
@@ -8915,7 +8919,7 @@ function exportExcel(){
       applyBar(); open();
     };
     const sw = switchTab;
-    switchTab = function(tab){ const r = sw.apply(this, arguments); const pt = $('panelTele'); if (pt && tab !== 'dcr' && tab !== 'dailyperf') pt.classList.add('hidden'); applyBar(); return r; };
+    switchTab = function(tab){ curTab = tab === 'dailyperf' ? 'dcr' : tab; const r = sw.apply(this, arguments); const pt = $('panelTele'); if (pt && tab !== 'dcr' && tab !== 'dailyperf') pt.classList.add('hidden'); applyBar(); return r; };
     const ra = applyRoleTabs;
     applyRoleTabs = function(){ ra.apply(this, arguments); applyBar(); };
   })();
