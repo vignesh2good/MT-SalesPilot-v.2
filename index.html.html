@@ -867,6 +867,9 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
 .tc-table td:nth-child(7),.tc-table td:nth-child(8){min-width:140px}
 .tc-table td:nth-child(3){min-width:118px}.tc-table td:nth-child(4){min-width:112px}.tc-table td:nth-child(5){min-width:120px}.tc-table td:nth-child(9){min-width:130px}.tc-table td:nth-child(10){min-width:120px}.tc-table{min-width:1700px}
 
+#musePanel{height:min(500px,calc(100vh - 270px)) !important;min-height:280px}
+@media (max-height:700px){#musePanel{height:calc(100vh - 220px) !important}}
+
 </style>
 <script>
 /* Lazy script loader. Heavy libraries (Excel, PDF) are fetched only when needed. */
@@ -1004,7 +1007,7 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
     <button class="tab hidden" id="tabDcr" data-ic="⚡" onclick="switchTab('dcr')">Daily Performance</button>
     <button class="tab hidden" id="tabDailyperf" data-ic="⚡" style="display:none !important;" onclick="switchTab('dailyperf')">Daily Performance</button>
     <button class="tab hidden" id="tabLeads" data-ic="🧲" onclick="switchTab('leads')">Leads</button>
-    <button class="tab hidden" id="tabTeleReview" data-ic="📞" onclick="switchTab('teleReview')">Performance Dashboard to Telesale Executive</button>
+    <button class="tab hidden" id="tabTeleReview" data-ic="📞" onclick="switchTab('teleReview')">Performance Dashboard</button>
     <button class="tab" id="tabRequests" data-ic="🗓️" onclick="switchTab('requests')">Visit Requests <span id="requestsPendingBadge" class="hidden" style="background:#B42318;color:white;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;margin-left:4px;"></span></button>
     <button class="tab hidden" id="tabDashboard" data-ic="📊" style="display:none !important;" onclick="switchTab('dashboard')">Funnel Dashboard</button>
     <button class="tab hidden" id="tabExecs" data-ic="👥" onclick="switchTab('execs')">Users</button>
@@ -4253,7 +4256,7 @@ function sumRow(title, sub, tiles, ach, base){ // tiles = 2 (YTD) or 3 (monthly)
   const pct = base > 0 ? Math.round(ach / base * 100) : null;
   const tone = pct === null ? '' : pct >= 100 ? 'good' : pct >= 60 ? 'mid' : 'low';
   return `<div class="sum-row${tiles.length === 2 ? ' y' : ''}">
-    <div class="sum-title ${({'Machine Sale':'t-machine','New Customers':'t-customers','Collection':'t-collection','Emails':'t-machine','New Leads':'t-customers','Calls':''})[title] || ''}">${title}<span>${sub}</span></div>
+    <div class="sum-title ${({'Machine Sale':'t-machine','New Customers':'t-customers','Collection':'t-collection','Emails':'t-machine','New Leads':'t-customers','Calls':'','Qualified Leads':'t-customers','Closures':'t-collection','New Database':'t-machine'})[title] || ''}">${title}<span>${sub}</span></div>
     ${tiles.map(t => t[0] ? `<div class="sum-tile"><div class="l">${t[0]}</div><div class="v">${t[1]}</div></div>` : '<div></div>').join('')}
     <div class="sum-tile pct ${tone}"><div class="l">Achieved %</div><div class="v">${pct === null ? '&mdash;' : pct + '%'}</div>
       <div class="bar"><i style="width:${Math.min(100, pct || 0)}%"></i></div></div>
@@ -5827,9 +5830,10 @@ async function importLeadsFile(file){
     inp.value = '';
   }
 }
+function dmyDate(iso){ const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : (iso || ''); }
 function exportLeadsExcel(){
   const rows = getVisibleLeads().map(l => ({
-    'Date': l.date || '',
+    'Date': dmyDate(l.date),
     'Customer Name': l.customer_name || '',
     'Contact Name': l.contact_name || '',
     'Mobile Number': l.mobile_number || '',
@@ -5838,11 +5842,11 @@ function exportLeadsExcel(){
     'Lead Source': l.lead_source || '',
     'Status': leadStatusOf(l),
     'Stage': leadStageOf(l),
-    'Next Follow-up': l.next_followup || '',
+    'Next Follow-up': dmyDate(l.next_followup),
     'Won Value': l.won_value || '',
     'Machine Model': l.won_model || '',
     'Qty': l.won_qty || '',
-    'Status Updated': l.status_date || '',
+    'Status Updated': dmyDate(l.status_date),
     'Remarks': l.remarks || '',
     'Created By': l.created_by ? (l.created_by_name || userNameById(l.created_by)) : '',
     'Shared By': (l.assigned_by && l.assigned_by !== l.assigned_to) ? (l.assigned_by_name || userNameById(l.assigned_by)) : '',
@@ -6579,7 +6583,7 @@ function renderTele(){
   const now = new Date();
   if (!tr.year){ tr.year = String(now.getFullYear()); tr.month = lbPad(now.getMonth() + 1); }
   const y0 = now.getFullYear();
-  document.getElementById('trYear').innerHTML = [y0 - 1, y0, y0 + 1].map(y => `<option ${String(y) === tr.year ? 'selected' : ''}>${y}</option>`).join('');
+  document.getElementById('trYear').innerHTML = Array.from({ length:11 }, (_, i) => 2026 + i).map(y => `<option ${String(y) === tr.year ? 'selected' : ''}>${y}</option>`).join('');
   document.getElementById('trMonth').innerHTML = MONTH_NAMES.map((n, k) => { const v = lbPad(k + 1); return `<option value="${v}" ${v === tr.month ? 'selected' : ''}>${n}</option>`; }).join('');
   document.getElementById('trSubDash').className = 'btn ' + (tr.sub === 'dash' ? 'btn-primary' : 'btn-secondary');
   document.getElementById('trSubRev').className = 'btn ' + (tr.sub === 'rev' ? 'btn-primary' : 'btn-secondary');
@@ -7820,6 +7824,11 @@ function exportExcel(){
     const due = myLeads.filter(l => leadStatusOf(l) === 'Live' && l.next_followup && l.next_followup <= today && (fr || l.assigned_to === me.id));
     tiles.push({ n:due.length, l:'Lead follow-ups due', d:due.length ? 'Due today or overdue' : 'Nothing due', tone:due.length ? 'bad' : '', go:() => goTab('leads', setVals({ fltLeadsStatus:'Live', fltLeadsStage:'all' }, leadsFilterChanged)) });
 
+    if (tele && window.__mtTele){
+      const c = __mtTele.dueToday();
+      tiles.unshift({ n:c.n, l:'Call back reminders today', d:c.n ? ('Next: ' + trunc(c.first.customer_name || c.first.mobile || '', 18) + ' · ' + c.first.time) : 'No callbacks due', tone:c.n ? 'bad' : 'good', go:() => goTab('dcr') });
+    }
+
     const dow = new Date().getDay();
     if (dow !== 0 && dow !== 6){
       if (!fr && !tele){
@@ -7847,7 +7856,7 @@ function exportExcel(){
 
   /* ------------------------------ Global search / command palette ------------------------------ */
   let gs = null;
-  const TAB_LABELS = [['home', 'Home'], ['requests', 'Visit Requests'], ['funnel', 'Sales Funnel'], ['leads', 'Leads'], ['dcr', 'DCR'], ['review', 'Performance Review'], ['consolidated', 'Dashboard'], ['br', 'BR'], ['teleReview', 'Performance Dashboard to Telesale Executive'], ['execs', 'Users'], ['targets', 'Targets']];
+  const TAB_LABELS = [['home', 'Home'], ['requests', 'Visit Requests'], ['funnel', 'Sales Funnel'], ['leads', 'Leads'], ['dcr', 'DCR'], ['review', 'Performance Review'], ['consolidated', 'Dashboard'], ['br', 'BR'], ['teleReview', 'Performance Dashboard'], ['execs', 'Users'], ['targets', 'Targets']];
   function visibleTab(t){ const b = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1)); return b && !b.classList.contains('hidden') && b.style.display !== 'none'; }
   function buildIndex(){
     const fr = full(), me = currentUser, items = [];
@@ -8517,6 +8526,7 @@ function exportExcel(){
     const lim = new Date(Date.now() + 7 * 864e5).toISOString();
     const { data } = await sb.from('tele_calls').select('*').eq('exec_id', tc.execId).in('status', CB_STATUSES).eq('callback_done', false).lte('callback_at', lim).order('callback_at', { ascending:true }).limit(100);
     tc.cbs = data || []; renderCbs(); nudgeDue();
+    if (window.__mtInsights && $('panelHome') && !$('panelHome').classList.contains('hidden')) __mtInsights.renderHomeActions();
   }
   let lastDueNudge = -1;
   function nudgeDue(){
@@ -8718,9 +8728,12 @@ function exportExcel(){
   /* ---------- import / export ---------- */
   const HEAD = ['S.No', 'Date', 'Call Type', 'Mode', 'Source', 'Customer Name', 'Contact Person', 'Email ID', 'Mobile Number', 'Landline Number', 'Status', 'Call Back Date', 'Remarks'];
   async function ensureX(){ if (typeof ensureXLSX === 'function') await ensureXLSX(); }
-  const rowOut = (r, i) => ({ 'S.No':i + 1, 'Date':r.call_date, 'Call Type':r.call_type || 'Cold Call', 'Mode':r.mode || 'Call', 'Source':r.source || '', 'Customer Name':r.customer_name, 'Contact Person':r.contact_person, 'Email ID':r.email, 'Mobile Number':r.mobile, 'Landline Number':r.landline, 'Status':r.status, 'Call Back Date':r.callback_at ? toLocalInput(r.callback_at).replace('T', ' ') : '', 'Remarks':r.remarks });
+  const dmy = iso => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : (iso || ''); };
+  const dmyT = iso => { if (!iso) return ''; const d = new Date(iso), p = n => String(n).padStart(2, '0'); return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); };
+  const parseDmy = v => { const t = String(v || '').trim(); const m = t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})(?:[ T]+(\d{1,2}):(\d{2}))?$/); if (m) return new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 10), +(m[5] || 0)); const d = new Date(t); return isNaN(d) ? null : d; };
+  const rowOut = (r, i) => ({ 'S.No':i + 1, 'Date':dmy(r.call_date), 'Call Type':r.call_type || 'Cold Call', 'Mode':r.mode || 'Call', 'Source':r.source || '', 'Customer Name':r.customer_name, 'Contact Person':r.contact_person, 'Email ID':r.email, 'Mobile Number':r.mobile, 'Landline Number':r.landline, 'Status':r.status, 'Call Back Date':dmyT(r.callback_at), 'Remarks':r.remarks });
   async function downloadTemplate(){
-    await ensureX(); const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet([HEAD, [1, todayStr(), 'Cold Call', 'Call', 'Apollo', 'Example Trading LLC', 'Mr. Ahmed', 'ahmed@example.com', '0501234567', '065551234', 'Interested', '', 'Needs 2 printers']]);
+    await ensureX(); const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet([HEAD, [1, dmy(todayStr()), 'Cold Call', 'Call', 'Apollo', 'Example Trading LLC', 'Mr. Ahmed', 'ahmed@example.com', '0501234567', '065551234', 'Interested', '', 'Needs 2 printers']]);
     ws['!cols'] = HEAD.map(h => ({ wch:Math.max(14, h.length + 2) })); XLSX.utils.book_append_sheet(wb, ws, 'Telesales DCR'); XLSX.writeFile(wb, 'telesales-dcr-template.xlsx');
   }
   async function exportDay(){
@@ -8745,7 +8758,7 @@ function exportExcel(){
     const out = rows.map(o => { const st = match(STATUSES, pick(o, 'status'), ''), cb = pick(o, 'callbackdate', 'callback', 'callbackdatetime');
       return blank({ call_type:match(CALL_TYPES, pick(o, 'calltype'), 'Cold Call'), mode:match(MODES, pick(o, 'mode'), 'Call'), source:pick(o, 'source', 'leadsource'),
         customer_name:pick(o, 'customername', 'customer', 'company', 'companyname'), contact_person:pick(o, 'contactperson', 'contact', 'contactname'), mobile:pick(o, 'mobilenumber', 'mobile', 'mobileno', 'phone'), email:pick(o, 'emailid', 'email', 'emailaddress'), landline:pick(o, 'landlinenumber', 'landlineno', 'landline', 'telephone'),
-        status:st, remarks:pick(o, 'remarks', 'remark', 'notes'), callback_at:(cb && !isNaN(new Date(cb))) ? new Date(cb).toISOString() : (CB_STATUSES.includes(st) ? defaultCb() : null) }); }).filter(r => r.customer_name || r.mobile);
+        status:st, remarks:pick(o, 'remarks', 'remark', 'notes'), callback_at:(cb && parseDmy(cb)) ? parseDmy(cb).toISOString() : (CB_STATUSES.includes(st) ? defaultCb() : null) }); }).filter(r => r.customer_name || r.mobile);
     if (!out.length){ alert('No rows found. Use the template: Date, Call Type, Mode, Source, Customer Name, Contact Person, Email ID, Mobile Number, Landline Number, Status, Call Back Date, Remarks.'); return; }
     if (!await confirmDialog('Add ' + out.length + ' rows to ' + tc.date + '?', { okLabel:'Add rows' })) return;
     if (tc.rows.length === 1 && !tc.rows[0].customer_name && !tc.rows[0].mobile) tc.rows = [];
@@ -8821,9 +8834,14 @@ function exportExcel(){
     applyBar(); loadDaily(true);
     setInterval(() => { if (!document.hidden) loadDaily(false); }, 90000);
     setInterval(() => { if (isTele() && !document.hidden && !tableMissing){ tc.execId = tc.execId || currentUser.id; if (tc.execId === currentUser.id) loadCbs(); } }, 300000);
-    if (isTele()){ tc.execId = currentUser.id; setTimeout(loadCbs, 2500); }
+    if (isTele()){ tc.execId = currentUser.id; setTimeout(loadCbs, 1200); }
   }
-  window.__mtTele = { init, open, applyBar, teleDaily:() => teleDaily };
+  function dueToday(){
+    const end = new Date(); end.setHours(23, 59, 59, 999);
+    const l = tc.cbs.filter(c => new Date(c.callback_at) <= end && c.exec_id === currentUser.id);
+    return { n:l.length, first:l[0] ? Object.assign({ time:hhmm(l[0].callback_at) }, l[0]) : null };
+  }
+  window.__mtTele = { dueToday, init, open, applyBar, teleDaily:() => teleDaily };
 })();
 
 </script>
