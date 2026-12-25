@@ -836,7 +836,6 @@ select.status-select option{color:#14213D;background:#fff;font-weight:500}
 .tc-team td.bad{color:#dc2626;font-weight:700}.tc-idle{color:#b45309;font-size:12px;margin-left:6px}
 body.tc-tele #panelDailyperf table th:nth-child(2),body.tc-tele #panelDailyperf table th:nth-child(3),
 body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf table td:nth-child(3){display:none}
-.tc-table td:nth-child(7){min-width:190px}.tc-table td:nth-child(8){min-width:190px}.tc-table td:nth-child(9){min-width:200px}
 .tc-hide{display:none !important}
 
 /* ===== Simple DCR summary ===== */
@@ -860,6 +859,13 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
 
 .won-sub{font-size:11px;color:var(--slate);margin-top:3px;white-space:nowrap}
 .fu-over{color:#dc2626;font-weight:700}
+.tc-strip{display:flex;flex-wrap:wrap;gap:6px 16px;padding:8px 12px;margin-bottom:12px;border-radius:10px;background:rgba(127,127,127,.07);font-size:13px}
+.tc-strip b{font-size:15px}
+.tc-table{min-width:1500px}
+.tc-table td.tc-d{padding:0 8px;white-space:nowrap;color:var(--slate);font-size:12.5px}
+.tc-table td:nth-child(11){min-width:170px}.tc-table td:nth-child(12){min-width:185px}.tc-table td:nth-child(13){min-width:180px}
+.tc-table td:nth-child(7),.tc-table td:nth-child(8){min-width:140px}
+.tc-table td:nth-child(3){min-width:118px}.tc-table td:nth-child(4){min-width:112px}.tc-table td:nth-child(5){min-width:120px}.tc-table td:nth-child(9){min-width:130px}.tc-table td:nth-child(10){min-width:120px}.tc-table{min-width:1700px}
 
 </style>
 <script>
@@ -998,7 +1004,7 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
     <button class="tab hidden" id="tabDcr" data-ic="⚡" onclick="switchTab('dcr')">Daily Performance</button>
     <button class="tab hidden" id="tabDailyperf" data-ic="⚡" style="display:none !important;" onclick="switchTab('dailyperf')">Daily Performance</button>
     <button class="tab hidden" id="tabLeads" data-ic="🧲" onclick="switchTab('leads')">Leads</button>
-    <button class="tab hidden" id="tabTeleReview" data-ic="📞" onclick="switchTab('teleReview')">Performance Review Telesale</button>
+    <button class="tab hidden" id="tabTeleReview" data-ic="📞" onclick="switchTab('teleReview')">Performance Dashboard to Telesale Executive</button>
     <button class="tab" id="tabRequests" data-ic="🗓️" onclick="switchTab('requests')">Visit Requests <span id="requestsPendingBadge" class="hidden" style="background:#B42318;color:white;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700;margin-left:4px;"></span></button>
     <button class="tab hidden" id="tabDashboard" data-ic="📊" style="display:none !important;" onclick="switchTab('dashboard')">Funnel Dashboard</button>
     <button class="tab hidden" id="tabExecs" data-ic="👥" onclick="switchTab('execs')">Users</button>
@@ -1315,6 +1321,7 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
       <div class="lb-seg">
         <button type="button" id="dpSubDcr" class="on" onclick="dpSub('dcr')">📞 DCR</button>
         <button type="button" id="dpSubDp" onclick="dpSub('dp')">⚡ Daily Performance</button>
+        <button type="button" id="dpSubTele" class="hidden" onclick="dpSub('tele')">📞 Telesales DCR</button>
         
       </div>
     </div>
@@ -1942,7 +1949,7 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
         <div class="field">
           <label>Lead Source</label>
           <input id="leadSource" type="text" list="leadSourceList" placeholder="Select or type">
-          <datalist id="leadSourceList"><option>Cold Call</option><option>Website</option><option>Referral</option><option>Walk-in</option><option>Exhibition</option><option>Email Campaign</option><option>WhatsApp</option><option>Existing Customer</option><option>Social Media</option></datalist>
+          <datalist id="leadSourceList"><option>Apollo</option><option>Email</option><option>Existing Database</option><option>Cold Call</option><option>Website</option><option>Referral</option><option>Walk-in</option><option>Exhibition</option><option>Email Campaign</option><option>WhatsApp</option><option>Existing Customer</option><option>Social Media</option></datalist>
         </div>
         <div class="field">
           <label>Assign to Sales Executive</label>
@@ -2403,7 +2410,7 @@ const SPEC_RV_YTD = { table:'review_ytd', pk:['exec_id','yr','kind'],
   norm: r => ({ exec_id:r.exec_id, yr:Number(r.yr), kind:r.kind, target:Number(r.target) || 0, achievement:Number(r.achievement) || 0, deleted:false }),
   apply(r){ rvExec(r.exec_id)[r.kind === 'billing' ? 'ytdBilling' : 'ytdUnits'][String(r.yr)] = { target:Number(r.target) || 0, achievement:Number(r.achievement) || 0 }; } };
 
-// Extra yearly targets per executive: new_customers, tele_calls (per day), tele_emails (per day), tele_leads (per month)
+// Extra yearly targets per executive: new_customers, tele_calls (per day), tele_leads / tele_closure / tele_database (per month)
 const SPEC_EXTRA = { table:'target_extras', pk:['exec_id','yr','kind'],
   rows(){
     const out = [];
@@ -6519,14 +6526,19 @@ function teleIds(st){
   const all = teleExecs().map(x => x.id);
   return (st.user && st.user !== 'all' && all.includes(st.user)) ? [st.user] : all;
 }
-// today's figures come straight from the daily logs (DCR + Daily Performance)
+// figures come straight from the Tele Calling sheet (tele_daily) and the Leads tab
+const TELE_K = ['c', 'l', 'w', 'd'];   // c = calls, l = qualified leads, w = closures, d = new database
 function teleAct(ids, s, e){
-  const o = { cc:0, fc:0, ce:0, fe:0, leads:0 };
+  const o = { cc:0, fc:0, leads:0, won:0, db:0 };
   const si = lbIso(s.getFullYear(), s.getMonth() + 1, s.getDate()), ei = lbIso(e.getFullYear(), e.getMonth() + 1, e.getDate());
-  dcrEntries.concat(window.teleDcrRows ? teleDcrRows() : []).forEach(d => { if (ids.includes(d.sales_executive_id) && d.call_type === 'Telesale' && d.date >= si && d.date <= ei){
-    o.cc += Number(d.cold_phone_call) || 0; o.fc += Number(d.followup_call) || 0; o.ce += Number(d.cold_email_sent) || 0; o.fe += Number(d.followup_email) || 0; } });
-  leads.forEach(l => { const dt = l.date || (l.created_at || '').slice(0, 10); if (ids.includes(l.created_by) && dt >= si && dt <= ei) o.leads++; });
-  o.calls = o.cc + o.fc; o.emails = o.ce + o.fe;
+  ((window.__mtTele && __mtTele.teleDaily()) || []).forEach(r => { if (ids.includes(r.exec_id) && r.call_date >= si && r.call_date <= ei){ o.cc += r.cold || 0; o.fc += r.followup || 0; o.db += r.new_db || 0; } });
+  leads.forEach(l => {
+    if (!ids.includes(l.created_by)) return;
+    const dt = l.date || (l.created_at || '').slice(0, 10);
+    if (dt >= si && dt <= ei) o.leads++;
+    if (leadStatusOf(l) === 'Won' && l.status_date && l.status_date >= si && l.status_date <= ei) o.won++;
+  });
+  o.calls = o.cc + o.fc;
   return o;
 }
 // weekly figures are typed by the team: commitment (tc_) and achievement (ta_); k: c = calls, e = emails, l = leads
@@ -6534,9 +6546,10 @@ const teleKey = (pre, m, w, k) => pre + '_' + lbPad(m) + '_' + w + '_' + k;
 function teleW(ids, pre, y, m, w, k){ return ids.reduce((a, id) => a + getExtra(id, String(y), teleKey(pre, m, w, k)), 0); }
 function teleM(ids, pre, y, m, k){ let t = 0; for (let w = 1; w <= 5; w++) t += teleW(ids, pre, y, m, w, k); return t; }
 function teleMonthTgt(ids, y, m){
-  const wd = lbWorkdaysInMonth(y, m); let c = 0, e = 0, l = 0;
-  ids.forEach(id => { c += getExtra(id, String(y), 'tele_calls') * wd; e += getExtra(id, String(y), 'tele_emails') * wd; l += getExtra(id, String(y), 'tele_leads'); });
-  return { c:Math.round(c), e:Math.round(e), l:Math.round(l * 10) / 10 };
+  const wd = lbWorkdaysInMonth(y, m), t = { c:0, l:0, w:0, d:0 };
+  ids.forEach(id => { t.c += getExtra(id, String(y), 'tele_calls') * wd; t.l += getExtra(id, String(y), 'tele_leads'); t.w += getExtra(id, String(y), 'tele_closure'); t.d += getExtra(id, String(y), 'tele_database'); });
+  TELE_K.forEach(k => { t[k] = Math.round(t[k] * 10) / 10; });
+  return t;
 }
 function teleSet(id, pre, y, m, w, k, v){
   if (!(isFullRights(currentUser.role) || id === currentUser.id)) return;
@@ -6544,13 +6557,13 @@ function teleSet(id, pre, y, m, w, k, v){
   e.extra[String(y)][teleKey(pre, m, w, k)] = Math.max(0, parseFloat(v) || 0);
   scheduleDebouncedSave(); renderTele();
 }
-// totals for a run of months (Jan..m for year-to-date, or just m)
+// totals for a run of months: a = achievement, c = commitment, t = target, per metric key
 function teleTotals(ids, y, from, to){
-  const r = { ac:0, ae:0, al:0, cc:0, ce:0, cl:0, tc:0, te:0, tl:0 };
+  const r = {};
+  TELE_K.forEach(k => { r['a' + k] = 0; r['c' + k] = 0; r['t' + k] = 0; });
   for (let mm = from; mm <= to; mm++){
-    r.ac += teleM(ids, 'ta', y, mm, 'c'); r.ae += teleM(ids, 'ta', y, mm, 'e'); r.al += teleM(ids, 'ta', y, mm, 'l');
-    r.cc += teleM(ids, 'tc', y, mm, 'c'); r.ce += teleM(ids, 'tc', y, mm, 'e'); r.cl += teleM(ids, 'tc', y, mm, 'l');
-    const t = teleMonthTgt(ids, y, mm); r.tc += t.c; r.te += t.e; r.tl += t.l;
+    const t = teleMonthTgt(ids, y, mm);
+    TELE_K.forEach(k => { r['a' + k] += teleM(ids, 'ta', y, mm, k); r['c' + k] += teleM(ids, 'tc', y, mm, k); r['t' + k] += t[k]; });
   }
   return r;
 }
@@ -6575,44 +6588,40 @@ function renderTele(){
   if (tr.sub === 'dash') renderTeleDash(); else renderTeleReview();
 }
 const teleNum = v => (Math.round(v * 10) / 10).toString();
+const TELE_LABELS = { c:['Calls', 'Calls made'], l:['Qualified Leads', 'Leads created'], w:['Closures', 'Won deals'], d:['New Database', 'New customers added'] };
 function renderTeleReview(){
   const ids = teleIds(tr), y = +tr.year, m = +tr.month;
   const one = ids.length === 1 && (isFullRights(currentUser.role) || ids[0] === currentUser.id);
-  const rows = (R, p, cmt, ach, tgt) => sumRow('Calls', 'Cold + follow-up', [[p + ' Target', teleNum(R[tgt[0]])], ['Commitment', teleNum(R[cmt[0]])], ['Achievement', teleNum(R[ach[0]])]], R[ach[0]], R[tgt[0]]) +
-    sumRow('Emails', 'Cold + follow-up', [[p + ' Target', teleNum(R[tgt[1]])], ['Commitment', teleNum(R[cmt[1]])], ['Achievement', teleNum(R[ach[1]])]], R[ach[1]], R[tgt[1]]) +
-    sumRow('New Leads', 'Created in Leads', [[p + ' Target', teleNum(R[tgt[2]])], ['Commitment', teleNum(R[cmt[2]])], ['Achievement', teleNum(R[ach[2]])]], R[ach[2]], R[tgt[2]]);
+  const rows = (R, p) => TELE_K.map(k => sumRow(TELE_LABELS[k][0], TELE_LABELS[k][1], [[p + ' Target', teleNum(R['t' + k])], ['Commitment', teleNum(R['c' + k])], ['Achievement', teleNum(R['a' + k])]], R['a' + k], R['t' + k])).join('');
   const M = teleTotals(ids, y, m, m), Y = teleTotals(ids, y, 1, m);
   document.getElementById('trMonthLabel').textContent = 'Monthly Summary \u2014 ' + MONTH_NAMES[m - 1] + ' ' + y;
-  document.getElementById('trMonthly').innerHTML = rows(M, 'Monthly', ['cc','ce','cl'], ['ac','ae','al'], ['tc','te','tl']);
+  document.getElementById('trMonthly').innerHTML = rows(M, 'Monthly');
   document.getElementById('trYtdLabel').textContent = 'Year to Date \u2014 Jan\u2013' + MONTH_NAMES[m - 1].slice(0, 3) + ' ' + y;
-  document.getElementById('trYtd').innerHTML = rows(Y, 'YTD', ['cc','ce','cl'], ['ac','ae','al'], ['tc','te','tl']);
+  document.getElementById('trYtd').innerHTML = rows(Y, 'YTD');
   const inp = (pre, w, k) => { const v = teleW(ids, pre, y, m, w, k); return one ? `<input class="rv-input" type="number" min="0" step="1" value="${v || 0}" onchange="teleSet('${ids[0]}','${pre}',${y},${m},${w},'${k}',this.value)">` : teleNum(v); };
   let body = '';
   for (let w = 1; w <= 5; w++)
-    body += `<tr><td>Week ${w}</td>` + ['c','e','l'].map(k => `<td>${inp('tc', w, k)}</td><td>${inp('ta', w, k)}</td>`).join('') + '</tr>';
-  document.getElementById('trWeekly').innerHTML = `<table class="br-tbl"><thead><tr><th>Week</th><th>Calls Commitment</th><th>Calls Achievement</th><th>Emails Commitment</th><th>Emails Achievement</th><th>Leads Commitment</th><th>Leads Achievement</th></tr></thead><tbody>${body}</tbody>
-    <tfoot><tr><td><b>Month</b></td><td><b>${teleNum(M.cc)}</b></td><td><b>${teleNum(M.ac)}</b></td><td><b>${teleNum(M.ce)}</b></td><td><b>${teleNum(M.ae)}</b></td><td><b>${teleNum(M.cl)}</b></td><td><b>${teleNum(M.al)}</b></td></tr></tfoot></table>`;
+    body += `<tr><td>Week ${w}</td>` + TELE_K.map(k => `<td>${inp('tc', w, k)}</td><td>${inp('ta', w, k)}</td>`).join('') + '</tr>';
+  document.getElementById('trWeekly').innerHTML = `<table class="br-tbl"><thead><tr><th>Week</th>${TELE_K.map(k => `<th>${TELE_LABELS[k][0]} Commitment</th><th>${TELE_LABELS[k][0]} Achievement</th>`).join('')}</tr></thead><tbody>${body}</tbody>
+    <tfoot><tr><td><b>Month</b></td>${TELE_K.map(k => `<td><b>${teleNum(M['c' + k])}</b></td><td><b>${teleNum(M['a' + k])}</b></td>`).join('')}</tr></tfoot></table>`;
 }
 function renderTeleDash(){
   const ids = teleIds(tr), y = +tr.year, m = +tr.month, now = new Date();
   document.getElementById('tdWho').textContent = ids.length === 1 ? (userNameById(ids[0]) || '') : 'All telesales (' + ids.length + ')';
   const card = (l, v, sub) => `<div class="stat-card"><div class="stat-label">${l}</div><div class="stat-num">${v}</div><div class="stat-sub">${sub}</div></div>`;
   const pct = (a, t) => t > 0 ? ' \u00b7 ' + Math.round(a / t * 100) + '% of target' : '';
-  const T = teleAct(ids, new Date(now.getFullYear(), now.getMonth(), now.getDate()), new Date(now.getFullYear(), now.getMonth(), now.getDate()));
-  let html = `<div class="section-head" style="margin-bottom:10px;"><h2 style="font-size:14px;">Today \u2014 ${now.getDate()} ${MONTH_NAMES[now.getMonth()].slice(0, 3)} ${now.getFullYear()} <span class="subline">(from DCR &amp; Daily Performance)</span></h2></div><div class="stat-grid" style="margin-bottom:22px;">` +
-    card('Calls', T.calls, `Cold ${T.cc} \u00b7 Follow-up ${T.fc}`) + card('Emails', T.emails, `Cold ${T.ce} \u00b7 Follow-up ${T.fe}`) +
-    card('New Leads', teleNum(T.leads), 'Today') + card('Total Activities', T.calls + T.emails, 'Calls + Emails') + '</div>';
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const T = teleAct(ids, day, day);
+  let html = `<div class="section-head" style="margin-bottom:10px;"><h2 style="font-size:14px;">Today \u2014 ${now.getDate()} ${MONTH_NAMES[now.getMonth()].slice(0, 3)} ${now.getFullYear()} <span class="subline">(from the Tele Calling sheet &amp; Leads)</span></h2></div><div class="stat-grid" style="margin-bottom:22px;">` +
+    card('Calls', T.calls, `Cold ${T.cc} \u00b7 Follow-up ${T.fc}`) + card('Qualified Leads', teleNum(T.leads), 'Today') + card('Closures', T.won, 'Won today') + card('New Database', T.db, 'Today') + '</div>';
   const block = (label, R) => `<div class="section-head" style="margin-bottom:10px;"><h2 style="font-size:14px;">${label}</h2></div><div class="stat-grid" style="margin-bottom:22px;">` +
-    card('Calls', teleNum(R.ac), 'Commitment ' + teleNum(R.cc) + pct(R.ac, R.tc)) + card('Emails', teleNum(R.ae), 'Commitment ' + teleNum(R.ce) + pct(R.ae, R.te)) +
-    card('New Leads', teleNum(R.al), 'Commitment ' + teleNum(R.cl) + pct(R.al, R.tl)) + card('Total Activities', teleNum(R.ac + R.ae), 'Calls + Emails') + '</div>';
+    TELE_K.map(k => card(TELE_LABELS[k][0], teleNum(R['a' + k]), 'Commitment ' + teleNum(R['c' + k]) + pct(R['a' + k], R['t' + k]))).join('') + '</div>';
   html += block('Month \u2014 ' + MONTH_NAMES[m - 1] + ' ' + y, teleTotals(ids, y, m, m));
   html += block('Year to Date \u2014 Jan\u2013' + MONTH_NAMES[m - 1].slice(0, 3) + ' ' + y, teleTotals(ids, y, 1, m));
   let rowsH = '';
-  for (let w = 1; w <= 5; w++){
-    const c = teleW(ids, 'ta', y, m, w, 'c'), e = teleW(ids, 'ta', y, m, w, 'e'), l = teleW(ids, 'ta', y, m, w, 'l');
-    rowsH += `<tr><td>Week ${w}</td>` + [['c', c], ['e', e], ['l', l]].map(([k, a]) => { const cm = teleW(ids, 'tc', y, m, w, k); return `<td class="num">${teleNum(a)} <span class="subline">/ ${teleNum(cm)}</span></td>`; }).join('') + '</tr>';
-  }
-  html += `<div class="card"><div class="section-head"><h2 style="font-size:14px;">Weekly \u2014 ${MONTH_NAMES[m - 1]} ${y} <span class="subline">(achievement / commitment)</span></h2></div><table class="br-tbl"><thead><tr><th>Week</th><th class="num">Calls</th><th class="num">Emails</th><th class="num">New Leads</th></tr></thead><tbody>${rowsH}</tbody></table></div>`;
+  for (let w = 1; w <= 5; w++)
+    rowsH += `<tr><td>Week ${w}</td>` + TELE_K.map(k => `<td class="num">${teleNum(teleW(ids, 'ta', y, m, w, k))} <span class="subline">/ ${teleNum(teleW(ids, 'tc', y, m, w, k))}</span></td>`).join('') + '</tr>';
+  html += `<div class="card"><div class="section-head"><h2 style="font-size:14px;">Weekly \u2014 ${MONTH_NAMES[m - 1]} ${y} <span class="subline">(achievement / commitment)</span></h2></div><table class="br-tbl"><thead><tr><th>Week</th>${TELE_K.map(k => `<th>${TELE_LABELS[k][0]}</th>`).join('')}</tr></thead><tbody>${rowsH}</tbody></table></div>`;
   document.getElementById('tdBody').innerHTML = html;
 }
 
@@ -6900,11 +6909,11 @@ function renderTargets(){
   const year = ySel.value, list = tgtExecs(), head = document.getElementById('tgtHead'), body = document.getElementById('tgtYearBody');
   const r2 = n => Math.round(n * 100) / 100;
   if (tgtGroup === 'tele'){
-    document.getElementById('tgtNote').innerHTML = 'Telesales targets are activity based: <strong>calls per day</strong>, <strong>emails per day</strong> and <strong>new leads per month</strong>. Set once per year for each Telesales Executive.';
-    head.innerHTML = '<tr><th>Telesales Executive</th><th>Calls / Day</th><th>Emails / Day</th><th>New Leads / Month</th></tr>';
+    document.getElementById('tgtNote').innerHTML = 'Telesales targets: <strong>calls per day</strong>, <strong>qualified leads</strong>, <strong>closures</strong> and <strong>new database added</strong> per month. Set once per year for each Telesales Executive.';
+    head.innerHTML = '<tr><th>Telesales Executive</th><th>Target Calls / Day</th><th>Qualified Leads / Month</th><th>Closure / Month</th><th>New Database Added / Month</th></tr>';
     const inp = (id, k) => `<td><input class="rv-input" type="number" min="0" step="1" value="${getExtra(id, year, k)}" onchange="extraSet('${id}','${k}',this.value)"></td>`;
-    body.innerHTML = list.length ? list.map(x => `<tr><td><strong>${escapeHtml(x.name)}</strong></td>${inp(x.id,'tele_calls')}${inp(x.id,'tele_emails')}${inp(x.id,'tele_leads')}</tr>`).join('')
-      : '<tr class="empty-row"><td colspan="4">No Telesales Executives yet. Add one in Users (role: Telesales Executive).</td></tr>';
+    body.innerHTML = list.length ? list.map(x => `<tr><td><strong>${escapeHtml(x.name)}</strong></td>${inp(x.id,'tele_calls')}${inp(x.id,'tele_leads')}${inp(x.id,'tele_closure')}${inp(x.id,'tele_database')}</tr>`).join('')
+      : '<tr class="empty-row"><td colspan="5">No Telesales Executives yet. Add one in Users (role: Telesales Executive).</td></tr>';
     return;
   }
   document.getElementById('tgtNote').innerHTML = 'Enter the <strong>yearly</strong> target in each heading &mdash; it is divided equally across 12 months automatically. The small line under each box is the <strong>monthly target</strong>. Targets are read-only for the executive and feed their YTD Target.';
@@ -7838,7 +7847,7 @@ function exportExcel(){
 
   /* ------------------------------ Global search / command palette ------------------------------ */
   let gs = null;
-  const TAB_LABELS = [['home', 'Home'], ['requests', 'Visit Requests'], ['funnel', 'Sales Funnel'], ['leads', 'Leads'], ['dcr', 'DCR'], ['review', 'Performance Review'], ['consolidated', 'Dashboard'], ['br', 'BR'], ['teleReview', 'Performance Review Telesale'], ['execs', 'Users'], ['targets', 'Targets']];
+  const TAB_LABELS = [['home', 'Home'], ['requests', 'Visit Requests'], ['funnel', 'Sales Funnel'], ['leads', 'Leads'], ['dcr', 'DCR'], ['review', 'Performance Review'], ['consolidated', 'Dashboard'], ['br', 'BR'], ['teleReview', 'Performance Dashboard to Telesale Executive'], ['execs', 'Users'], ['targets', 'Targets']];
   function visibleTab(t){ const b = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1)); return b && !b.classList.contains('hidden') && b.style.display !== 'none'; }
   function buildIndex(){
     const fr = full(), me = currentUser, items = [];
@@ -8419,9 +8428,12 @@ function exportExcel(){
    ===================================================================== */
 (function(){
   'use strict';
-  const STATUSES = ['Interested', 'Not interested', 'Call back later', 'No answer / Busy', 'Switched off / Wrong number', 'Email / quotation requested', 'Hot lead', 'Do not call'];
-  const S_CB = 'Call back later', S_HOT = 'Hot lead', S_EMAIL = 'Email / quotation requested';
-  const CONNECTED = new Set(['Interested', 'Not interested', S_CB, S_EMAIL, S_HOT, 'Do not call']);
+  const STATUSES = ['Interested', 'Follow up required', 'Call back later', 'No answer / Busy', 'Profile requested', 'Lead'];
+  const S_CB = 'Call back later', S_FU = 'Follow up required', S_HOT = 'Lead', S_NOANS = 'No answer / Busy';
+  const CB_STATUSES = [S_CB, S_FU];
+  const CALL_TYPES = ['Cold Call', 'Followup'], MODES = ['Call', 'Email', 'Whatsapp'];
+  const SOURCES = ['Apollo', 'Email', 'Existing database', 'Cold Call', 'Website', 'Referral', 'Walk-in', 'Exhibition', 'WhatsApp', 'Social Media'];
+  const custKey = r => mkey(r.mobile) || String(r.customer_name || '').trim().toLowerCase();
   const esc = s => escapeHtml(s);
   const isTele = () => typeof isTelesalesUser === 'function' && isTelesalesUser();
   const isMgr = () => !!currentUser && isFullRights(currentUser.role);
@@ -8455,19 +8467,21 @@ function exportExcel(){
   // pseudo-DCR rows so existing dashboards/reviews count Tele Calling without being re-written
   window.teleDcrRows = function(){
     return teleDaily.map(r => ({ uid:'tc-' + r.exec_id + '-' + r.call_date, sales_executive_id:r.exec_id, date:r.call_date, call_type:'Telesale',
-      customer_name:'Tele Calling', cold_phone_call:r.cold || 0, followup_call:r.followup || 0, cold_email_sent:r.emails || 0, followup_email:0, virtual:true }));
+      customer_name:'Tele Calling', cold_phone_call:r.cold || 0, followup_call:r.followup || 0, cold_email_sent:r.emails || 0, followup_email:r.fu_emails || 0, virtual:true }));
   };
-  const dailyOf = (id, date) => teleDaily.find(r => r.exec_id === id && r.call_date === date) || { calls:0, cold:0, followup:0, emails:0, connected:0, interested:0, hot:0, callbacks:0, last_activity:null };
+  const dailyOf = (id, date) => teleDaily.find(r => r.exec_id === id && r.call_date === date) || { calls:0, cold:0, followup:0, emails:0, fu_emails:0, new_db:0, connected:0, interested:0, hot:0, callbacks:0, last_activity:null };
 
   function summarize(rows){
-    const s = { calls:0, cold:0, followup:0, emails:0, connected:0, interested:0, hot:0, callbacks:0, last_activity:null };
+    const s = { calls:0, cold:0, followup:0, emails:0, fu_emails:0, new_db:0, connected:0, interested:0, hot:0, callbacks:0, last_activity:null }, seen = new Set();
     rows.filter(r => r.status).forEach(r => {
-      s.calls++; if (r.from_callback) s.followup++; else s.cold++;
-      if (r.status === S_EMAIL) s.emails++;
-      if (CONNECTED.has(r.status)) s.connected++;
+      const fu = r.call_type === 'Followup', em = r.mode === 'Email';
+      s.calls++;
+      if (em){ if (fu) s.fu_emails++; else s.emails++; } else if (fu) s.followup++; else s.cold++;
+      if (!fu){ const k = custKey(r); if (k && !seen.has(k)){ seen.add(k); s.new_db++; } }
+      if (r.status !== S_NOANS) s.connected++;
       if (r.status === 'Interested' || r.status === S_HOT) s.interested++;
       if (r.status === S_HOT) s.hot++;
-      if (r.status === S_CB) s.callbacks++;
+      if (CB_STATUSES.includes(r.status) && r.callback_at) s.callbacks++;
       const t = r.updated_at || r.created_at; if (t && (!s.last_activity || t > s.last_activity)) s.last_activity = t;
     });
     return s;
@@ -8486,7 +8500,7 @@ function exportExcel(){
 
   /* ---------- sheet state ---------- */
   const tc = { date:null, execId:null, rows:[], cbs:[], loadSeq:0, saving:'' };
-  const blank = o => Object.assign({ _k:'k' + Math.random().toString(16).slice(2), exec_id:tc.execId, call_date:tc.date, customer_name:'', contact_person:'', mobile:'', email:'', landline:'', status:'', remarks:'', callback_at:null, callback_done:false, from_callback:false, lead_uid:null }, o || {});
+  const blank = o => Object.assign({ _k:'k' + Math.random().toString(16).slice(2), exec_id:tc.execId, call_date:tc.date, call_type:'Cold Call', mode:'Call', source:'', customer_name:'', contact_person:'', mobile:'', email:'', landline:'', status:'', remarks:'', callback_at:null, callback_done:false, from_callback:false, lead_uid:null }, o || {});
   const canEdit = () => isTele() && tc.execId === currentUser.id;
 
   async function loadRows(){
@@ -8501,7 +8515,7 @@ function exportExcel(){
   async function loadCbs(){
     if (!tc.execId || tableMissing) return;
     const lim = new Date(Date.now() + 7 * 864e5).toISOString();
-    const { data } = await sb.from('tele_calls').select('*').eq('exec_id', tc.execId).eq('status', S_CB).eq('callback_done', false).lte('callback_at', lim).order('callback_at', { ascending:true }).limit(100);
+    const { data } = await sb.from('tele_calls').select('*').eq('exec_id', tc.execId).in('status', CB_STATUSES).eq('callback_done', false).lte('callback_at', lim).order('callback_at', { ascending:true }).limit(100);
     tc.cbs = data || []; renderCbs(); nudgeDue();
   }
   let lastDueNudge = -1;
@@ -8521,8 +8535,8 @@ function exportExcel(){
     if (!r.customer_name && !r.mobile && !r.contact_person && !r.email) return;      // nothing worth saving yet
     r._saving = true;
     const body = { exec_id:r.exec_id, call_date:r.call_date, customer_name:r.customer_name || null, contact_person:r.contact_person || null, mobile:r.mobile || null, mobile_key:mkey(r.mobile) || null,
-      email:r.email || null, landline:r.landline || null, status:r.status || null, remarks:r.remarks || null, callback_at:r.status === S_CB ? (r.callback_at || null) : null,
-      callback_done:!!r.callback_done, from_callback:!!r.from_callback, lead_uid:r.lead_uid || null, updated_at:nowIso_() };
+      email:r.email || null, landline:r.landline || null, status:r.status || null, remarks:r.remarks || null, callback_at:r.callback_at || null, call_type:r.call_type || 'Cold Call', mode:r.mode || 'Call', source:r.source || null,
+      callback_done:!!r.callback_done, from_callback:r.call_type === 'Followup', lead_uid:r.lead_uid || null, updated_at:nowIso_() };
     let err = null;
     if (r.id){ ({ error:err } = await sb.from('tele_calls').update(body).eq('id', r.id)); }
     else { const res = await sb.from('tele_calls').insert(body).select().single(); err = res.error; if (!err && res.data){ r.id = res.data.id; r.created_at = res.data.created_at; } }
@@ -8531,7 +8545,7 @@ function exportExcel(){
     r._dirty = false; flag('Saved ✓');
     if (r.exec_id === tc.execId && r.call_date === tc.date) { queueSummary(tc.execId, tc.date, tc.rows); renderChips(); }
     if (r._again){ r._again = false; persist(r); }
-    if (r.status === S_CB || r._wasCb) loadCbs();
+    if (CB_STATUSES.includes(r.status) || r._wasCb) loadCbs();
   }
   async function removeRow(r){
     if (!await confirmDialog('Delete this row?', { danger:true, okLabel:'Delete' })) return;
@@ -8549,7 +8563,7 @@ function exportExcel(){
     openLeadModal();
     $('leadDate').value = todayStr(); $('leadCustomerName').value = r.customer_name || ''; $('leadContactName').value = r.contact_person || '';
     $('leadMobile').value = r.mobile || ''; $('leadEmail').value = r.email || '';
-    $('leadRequirement').value = r.remarks || ''; $('leadRemarks').value = 'Hot lead from Tele Calling (' + (r.call_date || todayStr()) + ')';
+    $('leadRequirement').value = r.remarks || ''; if ($('leadSource')) $('leadSource').value = r.source || ''; $('leadRemarks').value = 'Hot lead from Tele Calling (' + (r.call_date || todayStr()) + ')';
   }
   (function(){
     const orig = submitLeadForm;
@@ -8568,16 +8582,16 @@ function exportExcel(){
   function mountPanel(){
     const p = $('panelTele'); if (!p || p.dataset.built) return; p.dataset.built = '1';
     p.innerHTML =
-      '<div class="section-head" style="margin-bottom:12px;"><h2>📞 Tele Calling</h2><span id="tcSaved" class="tc-saved"></span></div>' +
+      '<div class="section-head" style="margin-bottom:12px;"><h2>📞 Telesales DCR</h2><span id="tcSaved" class="tc-saved"></span></div>' +
       '<div class="card filter-bar tc-bar">' +
         '<div class="field hidden" id="tcExecField"><label>Telesales Executive</label><select id="tcExec"></select></div>' +
         '<div class="field"><label>Date</label><div class="tc-date"><button type="button" class="btn btn-secondary" id="tcPrev" aria-label="Previous day">‹</button><input type="date" id="tcDate"><button type="button" class="btn btn-secondary" id="tcNext" aria-label="Next day">›</button><button type="button" class="btn btn-secondary" id="tcToday">Today</button></div></div>' +
         '<div class="filter-actions" id="tcActions"></div>' +
       '</div>' +
-      '<div id="tcChips" class="stat-grid" style="margin-bottom:16px;"></div>' +
+      '<div id="tcChips" class="tc-strip"></div>' +
       '<div id="tcTeam"></div>' +
       '<div id="tcCbs"></div>' +
-      '<div class="card" style="padding:0;"><div class="tc-wrap"><table class="tc-table"><thead><tr><th>S.No</th><th>Customer Name</th><th>Contact Person</th><th>Mobile Number</th><th>Email ID</th><th>Landline No</th><th>Status</th><th>Callback</th><th>Remarks</th><th></th></tr></thead><tbody id="tcBody"></tbody></table></div>' +
+      '<div class="card" style="padding:0;"><div class="tc-wrap"><table class="tc-table"><thead><tr><th>S.No</th><th>Date</th><th>Call Type</th><th>Mode</th><th>Source</th><th>Customer Name</th><th>Contact Person</th><th>Email ID</th><th>Mobile Number</th><th>Landline Number</th><th>Status</th><th>Call Back Date</th><th>Remarks</th><th></th></tr></thead><tbody id="tcBody"></tbody></table></div>' +
       '<div class="tc-foot" id="tcFoot"></div></div>' +
       '<input type="file" id="tcFile" accept=".xlsx,.xls,.csv" class="hidden">';
     const sel = $('tcExec');
@@ -8587,7 +8601,7 @@ function exportExcel(){
     sel.addEventListener('change', () => { tc.execId = sel.value; refreshAll(); });
     $('tcFile').addEventListener('change', e => importFile(e.target.files[0]));
     const body = $('tcBody');
-    body.addEventListener('input', e => { const t = e.target, r = rowOf(t); if (!r || !t.dataset.f) return; r[t.dataset.f] = t.value; if (t.dataset.f === 'mobile') r._dupChecked = false; dirty(r); });
+    body.addEventListener('input', e => { const t = e.target, r = rowOf(t); if (!r || !t.dataset.f || t.dataset.f === 'status' || t.dataset.f === 'callback_at') return; r[t.dataset.f] = t.value; if (t.dataset.f === 'mobile') r._dupChecked = false; dirty(r); });
     body.addEventListener('change', e => {
       const t = e.target, r = rowOf(t); if (!r) return;
       if (t.dataset.f === 'status') return onStatus(r, t.value);
@@ -8605,9 +8619,9 @@ function exportExcel(){
 
   function addRow(o){ const r = blank(o); tc.rows.push(r); render(); const tr = $('tcBody').querySelector('tr[data-k="' + r._k + '"] input'); if (tr) tr.focus(); return r; }
   function onStatus(r, val){
-    const was = r.status; r.status = val; r._wasCb = was === S_CB;
-    if (val === S_CB && !r.callback_at) r.callback_at = defaultCb();
-    if (val !== S_CB) r.callback_at = null;
+    const was = r.status; r.status = val; r._wasCb = CB_STATUSES.includes(was);
+    if (CB_STATUSES.includes(val) && !r.callback_at) r.callback_at = defaultCb();
+    if (!CB_STATUSES.includes(val)) r.callback_at = null;
     dirty(r); render();
     if (val === S_HOT && !r.lead_uid) sendToLeads(r);
   }
@@ -8631,43 +8645,48 @@ function exportExcel(){
     $('tcBody').innerHTML = tc.rows.map((r, i) => {
       const dis = ed ? '' : ' disabled';
       const f = (name, ph, type) => `<input data-f="${name}" type="${type || 'text'}" value="${esc(r[name] || '')}" placeholder="${ph || ''}"${dis}>`;
-      const needCb = r.status === S_CB;
-      return `<tr data-k="${r._k}" class="${r.status ? 'st-' + STATUSES.indexOf(r.status) : 'st-none'}">
+      const sel = (name, list, val) => `<select data-f="${name}"${dis}>${list.map(o => `<option${o === val ? ' selected' : ''}>${o}</option>`).join('')}${val && !list.includes(val) ? `<option selected>${esc(val)}</option>` : ''}</select>`;
+      const stCls = r.status ? 'st-' + STATUSES.indexOf(r.status) : 'st-none';
+      return `<tr data-k="${r._k}" class="${stCls}">
         <td class="tc-n">${i + 1}</td>
+        <td class="tc-d">${esc(r.call_date || tc.date)}</td>
+        <td>${sel('call_type', CALL_TYPES, r.call_type || 'Cold Call')}</td>
+        <td>${sel('mode', MODES, r.mode || 'Call')}</td>
+        <td><input data-f="source" list="tcSources" value="${esc(r.source || '')}" placeholder="Source"${dis}></td>
         <td>${f('customer_name', 'Customer name')}</td><td>${f('contact_person', 'Contact person')}</td>
+        <td>${f('email', 'name@company.com', 'email')}</td>
         <td class="tc-mob">${f('mobile', '05x xxx xxxx', 'tel')}<span class="tc-warn ${r._dup ? '' : 'hidden'}" title="⚠ ${esc(r._dup || '')}">⚠</span></td>
-        <td>${f('email', 'name@company.com', 'email')}</td><td>${f('landline', '06 xxx xxxx', 'tel')}</td>
-        <td><select data-f="status"${dis}><option value="">— choose —</option>${STATUSES.map(s => `<option${r.status === s ? ' selected' : ''}>${s}</option>`).join('')}</select></td>
-        <td>${needCb ? `<input data-f="callback_at" type="datetime-local" value="${toLocalInput(r.callback_at)}"${dis}>` : (r.lead_uid ? `<button type="button" class="icon-btn" data-a="golead">→ Lead ✓</button>` : (r.status === S_HOT && ed ? `<button type="button" class="icon-btn" data-a="lead">Create lead</button>` : '<span class="muted">—</span>'))}</td>
+        <td>${f('landline', '06 xxx xxxx', 'tel')}</td>
+        <td><select data-f="status"${dis}><option value="">— choose —</option>${STATUSES.map(s => `<option${r.status === s ? ' selected' : ''}>${s}</option>`).join('')}${r.status && !STATUSES.includes(r.status) ? `<option selected>${esc(r.status)}</option>` : ''}</select>${r.status === S_HOT ? (r.lead_uid ? `<button type="button" class="icon-btn" data-a="golead">→ Lead ✓</button>` : (ed ? `<button type="button" class="icon-btn" data-a="lead">Create lead</button>` : '')) : ''}</td>
+        <td><input data-f="callback_at" type="datetime-local" value="${toLocalInput(r.callback_at)}"${dis}></td>
         <td>${f('remarks', 'Remarks')}</td>
         <td>${ed ? `<button type="button" class="icon-btn decline" data-a="del" aria-label="Delete row">✕</button>` : ''}</td></tr>`;
-    }).join('');
+    }).join('') + `<datalist id="tcSources">${SOURCES.map(o => `<option>${o}</option>`).join('')}</datalist>`;
     $('tcFoot').innerHTML = ed ? '<button type="button" class="btn btn-secondary" id="tcAdd" style="margin:0;">+ Add row</button><span class="muted" style="margin-left:10px;font-size:12px;">Enter in the last Remarks cell adds a new row · rows save automatically · set a Status after every call</span>'
       : '<span class="muted" style="font-size:12px;">View only — the telesales person enters their own calls.</span>';
     const add = $('tcAdd'); if (add) add.onclick = () => addRow();
     renderChips();
   }
   function renderChips(){
-    const s = summarize(tc.rows), card = (l, v, sub) => `<div class="stat-card"><div class="stat-label">${l}</div><div class="stat-num">${v}</div>${sub ? `<div class="stat-sub">${sub}</div>` : ''}</div>`;
-    const yr = (tc.date || todayStr()).slice(0, 4), tgt = getExtra(tc.execId, yr, 'tele_calls');
-    const rate = s.calls ? Math.round(s.connected * 100 / s.calls) + '% connected' : '';
-    $('tcChips').innerHTML = card('Calls made', s.calls + (tgt ? ' / ' + tgt : ''), tgt ? 'Daily target ' + tgt : rate) + card('Connected', s.connected, rate) + card('Interested', s.interested, '') + card('Callbacks set', s.callbacks, '') + card('Hot leads', s.hot, 'sent to Leads') + card('Last call', s.last_activity ? hhmm(s.last_activity) : '—', '');
+    const s = summarize(tc.rows), yr = (tc.date || todayStr()).slice(0, 4), tgt = getExtra(tc.execId, yr, 'tele_calls');
+    const part = (l, v) => `<span><b>${v}</b> ${l}</span>`;
+    $('tcChips').innerHTML = part('calls' + (tgt ? ' / ' + tgt + ' target' : ''), s.calls) + part('connected', s.connected) + part('interested', s.interested) + part('leads', s.hot) + part('callbacks', s.callbacks) + part('last call', s.last_activity ? hhmm(s.last_activity) : '—');
     const unfinished = tc.rows.filter(r => (r.customer_name || r.mobile) && !r.status).length;
-    $('tcFoot') && unfinished && ($('tcFoot').insertAdjacentHTML('beforeend', `<span class="tc-unf">⚠ ${unfinished} row${unfinished > 1 ? 's' : ''} without a status are not counted yet</span>`));
+    if (unfinished && $('tcFoot')) $('tcFoot').insertAdjacentHTML('beforeend', `<span class="tc-unf">⚠ ${unfinished} row${unfinished > 1 ? 's' : ''} without a status are not counted yet</span>`);
   }
   function renderCbs(){
     const box = $('tcCbs'); if (!box) return;
     if (!tc.cbs.length){ box.innerHTML = ''; return; }
     const now = Date.now(), ed = canEdit();
     box.innerHTML = '<div class="card tc-cbcard"><div class="section-head" style="margin-bottom:8px;"><h2 style="font-size:14px;">⏰ Callbacks (' + tc.cbs.length + ')</h2></div>' +
-      tc.cbs.map(c => { const od = new Date(c.callback_at).getTime() <= now; return `<div class="tc-cb ${od ? 'due' : ''}"><div class="tc-cbm"><b>${esc(c.customer_name || '—')}</b> <span class="muted">${esc(c.contact_person || '')}</span><br><small>${esc(c.mobile || '')} · ${od ? '⚠ due ' : ''}${esc(fmtCb(c.callback_at))}${c.remarks ? ' · ' + esc(c.remarks) : ''}</small></div>${ed ? `<button type="button" class="btn btn-primary" style="margin:0;padding:6px 12px;font-size:12.5px;" data-cb="${c.id}">Call now</button>` : ''}</div>`; }).join('') + '</div>';
+      tc.cbs.map(c => { const od = new Date(c.callback_at).getTime() <= now; return `<div class="tc-cb ${od ? 'due' : ''}"><div class="tc-cbm"><b>${esc(c.customer_name || '—')}</b> <span class="muted">${esc(c.status || '')}</span> <span class="muted">${esc(c.contact_person || '')}</span><br><small>${esc(c.mobile || '')} · ${od ? '⚠ due ' : ''}${esc(fmtCb(c.callback_at))}${c.remarks ? ' · ' + esc(c.remarks) : ''}</small></div>${ed ? `<button type="button" class="btn btn-primary" style="margin:0;padding:6px 12px;font-size:12.5px;" data-cb="${c.id}">Call now</button>` : ''}</div>`; }).join('') + '</div>';
     box.querySelectorAll('[data-cb]').forEach(b => b.addEventListener('click', () => callNow(tc.cbs.find(c => c.id === b.dataset.cb))));
   }
   async function callNow(c){
     if (!c || !canEdit()) return;
     await setDate(todayStr());
     if (tc.rows.length === 1 && !tc.rows[0].customer_name && !tc.rows[0].mobile) tc.rows = [];
-    const r = blank({ customer_name:c.customer_name || '', contact_person:c.contact_person || '', mobile:c.mobile || '', email:c.email || '', landline:c.landline || '', from_callback:true });
+    const r = blank({ customer_name:c.customer_name || '', contact_person:c.contact_person || '', mobile:c.mobile || '', email:c.email || '', landline:c.landline || '', from_callback:true, call_type:'Followup', source:c.source || '', mode:c.mode || 'Call' });
     tc.rows.push(r); render(); persist(r);
     await sb.from('tele_calls').update({ callback_done:true, updated_at:nowIso_() }).eq('id', c.id);
     tc.cbs = tc.cbs.filter(x => x.id !== c.id); renderCbs();
@@ -8681,7 +8700,7 @@ function exportExcel(){
     const ids = teleExecs(), date = tc.date, yr = date.slice(0, 4);
     let overdue = {};
     if (!tableMissing){
-      const { data } = await sb.from('tele_calls').select('exec_id').eq('status', S_CB).eq('callback_done', false).lte('callback_at', nowIso_()).limit(2000);
+      const { data } = await sb.from('tele_calls').select('exec_id').in('status', CB_STATUSES).eq('callback_done', false).lte('callback_at', nowIso_()).limit(2000);
       (data || []).forEach(x => { overdue[x.exec_id] = (overdue[x.exec_id] || 0) + 1; });
     }
     const wkFrom = new Date(new Date(date + 'T00:00:00').getTime() - 6 * 864e5), wk = id => teleDaily.filter(r => r.exec_id === id && r.call_date >= wkFrom.toISOString().slice(0, 10) && r.call_date <= date).reduce((n, r) => n + (r.calls || 0), 0);
@@ -8697,34 +8716,37 @@ function exportExcel(){
   }
 
   /* ---------- import / export ---------- */
-  const HEAD = ['S.No', 'Customer Name', 'Contact Person', 'Mobile Number', 'Email ID', 'Landline No', 'Status', 'Callback (date time)', 'Remarks'];
+  const HEAD = ['S.No', 'Date', 'Call Type', 'Mode', 'Source', 'Customer Name', 'Contact Person', 'Email ID', 'Mobile Number', 'Landline Number', 'Status', 'Call Back Date', 'Remarks'];
   async function ensureX(){ if (typeof ensureXLSX === 'function') await ensureXLSX(); }
+  const rowOut = (r, i) => ({ 'S.No':i + 1, 'Date':r.call_date, 'Call Type':r.call_type || 'Cold Call', 'Mode':r.mode || 'Call', 'Source':r.source || '', 'Customer Name':r.customer_name, 'Contact Person':r.contact_person, 'Email ID':r.email, 'Mobile Number':r.mobile, 'Landline Number':r.landline, 'Status':r.status, 'Call Back Date':r.callback_at ? toLocalInput(r.callback_at).replace('T', ' ') : '', 'Remarks':r.remarks });
   async function downloadTemplate(){
-    await ensureX(); const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet([HEAD, [1, 'Example Trading LLC', 'Mr. Ahmed', '0501234567', 'ahmed@example.com', '065551234', 'Interested', '', 'Needs 2 printers']]);
-    ws['!cols'] = HEAD.map(h => ({ wch:Math.max(14, h.length + 2) })); XLSX.utils.book_append_sheet(wb, ws, 'Tele Calling'); XLSX.writeFile(wb, 'tele-calling-template.xlsx');
+    await ensureX(); const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet([HEAD, [1, todayStr(), 'Cold Call', 'Call', 'Apollo', 'Example Trading LLC', 'Mr. Ahmed', 'ahmed@example.com', '0501234567', '065551234', 'Interested', '', 'Needs 2 printers']]);
+    ws['!cols'] = HEAD.map(h => ({ wch:Math.max(14, h.length + 2) })); XLSX.utils.book_append_sheet(wb, ws, 'Telesales DCR'); XLSX.writeFile(wb, 'telesales-dcr-template.xlsx');
   }
   async function exportDay(){
-    await ensureX(); const rows = tc.rows.filter(r => r.customer_name || r.mobile).map((r, i) => ({ 'S.No':i + 1, 'Customer Name':r.customer_name, 'Contact Person':r.contact_person, 'Mobile Number':r.mobile, 'Email ID':r.email, 'Landline No':r.landline, 'Status':r.status, 'Callback (date time)':r.status === S_CB && r.callback_at ? toLocalInput(r.callback_at).replace('T', ' ') : '', 'Remarks':r.remarks }));
+    await ensureX(); const rows = tc.rows.filter(r => r.customer_name || r.mobile).map(rowOut);
     if (!rows.length){ alert('Nothing to export for this date.'); return; }
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows, { header:HEAD }), 'Tele Calling'); XLSX.writeFile(wb, 'tele-calling-' + (execName(tc.execId) || 'team').replace(/\s+/g, '-') + '-' + tc.date + '.xlsx');
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows, { header:HEAD }), 'Telesales DCR'); XLSX.writeFile(wb, 'telesales-dcr-' + (execName(tc.execId) || 'team').replace(/\s+/g, '-') + '-' + tc.date + '.xlsx');
   }
   async function exportMonth(){
     await ensureX(); const ym = tc.date.slice(0, 7); let q = sb.from('tele_calls').select('*').gte('call_date', ym + '-01').lte('call_date', ym + '-31').order('call_date', { ascending:true }).limit(10000);
-    if (!isMgr() || (tc.execId && !$('tcAll'))) q = q.eq('exec_id', tc.execId);
+    q = q.eq('exec_id', tc.execId);
     const { data, error } = await q; if (error){ alert('Export failed: ' + error.message); return; }
-    const rows = (data || []).map((r, i) => ({ 'S.No':i + 1, 'Date':r.call_date, 'Telesales':execName(r.exec_id), 'Customer Name':r.customer_name, 'Contact Person':r.contact_person, 'Mobile Number':r.mobile, 'Email ID':r.email, 'Landline No':r.landline, 'Status':r.status, 'Callback (date time)':r.callback_at ? toLocalInput(r.callback_at).replace('T', ' ') : '', 'Remarks':r.remarks }));
+    const rows = (data || []).map((r, i) => Object.assign({ 'Telesales':execName(r.exec_id) }, rowOut(r, i)));
     if (!rows.length){ alert('No calls in this month.'); return; }
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Tele Calling'); XLSX.writeFile(wb, 'tele-calling-' + ym + '.xlsx');
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Telesales DCR'); XLSX.writeFile(wb, 'telesales-dcr-' + ym + '.xlsx');
   }
   async function importFile(file){
     $('tcFile').value = ''; if (!file || !canEdit()) return;
     await ensureX();
     let rows; try { const wb = XLSX.read(await file.arrayBuffer(), { type:'array' }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval:'' }); } catch (e) { alert('Could not read that file.'); return; }
     const pick = (o, ...keys) => { for (const k of Object.keys(o)){ const n = k.toLowerCase().replace(/[^a-z]/g, ''); if (keys.includes(n)) return String(o[k]).trim(); } return ''; };
-    const out = rows.map(o => { const st = pick(o, 'status'), cb = pick(o, 'callbackdatetime', 'callback', 'callbackat');
-      return blank({ customer_name:pick(o, 'customername', 'customer', 'company', 'companyname'), contact_person:pick(o, 'contactperson', 'contact', 'contactname'), mobile:pick(o, 'mobilenumber', 'mobile', 'mobileno', 'phone'), email:pick(o, 'emailid', 'email', 'emailaddress'), landline:pick(o, 'landlineno', 'landline', 'landlinenumber', 'telephone'),
-        status:STATUSES.includes(st) ? st : '', remarks:pick(o, 'remarks', 'remark', 'notes'), callback_at:(st === S_CB && cb && !isNaN(new Date(cb))) ? new Date(cb).toISOString() : (st === S_CB ? defaultCb() : null) }); }).filter(r => r.customer_name || r.mobile);
-    if (!out.length){ alert('No rows found. Use the template: S.No, Customer Name, Contact Person, Mobile Number, Email ID, Landline No.'); return; }
+    const match = (list, v, d) => list.find(x => x.toLowerCase() === String(v).toLowerCase()) || d;
+    const out = rows.map(o => { const st = match(STATUSES, pick(o, 'status'), ''), cb = pick(o, 'callbackdate', 'callback', 'callbackdatetime');
+      return blank({ call_type:match(CALL_TYPES, pick(o, 'calltype'), 'Cold Call'), mode:match(MODES, pick(o, 'mode'), 'Call'), source:pick(o, 'source', 'leadsource'),
+        customer_name:pick(o, 'customername', 'customer', 'company', 'companyname'), contact_person:pick(o, 'contactperson', 'contact', 'contactname'), mobile:pick(o, 'mobilenumber', 'mobile', 'mobileno', 'phone'), email:pick(o, 'emailid', 'email', 'emailaddress'), landline:pick(o, 'landlinenumber', 'landlineno', 'landline', 'telephone'),
+        status:st, remarks:pick(o, 'remarks', 'remark', 'notes'), callback_at:(cb && !isNaN(new Date(cb))) ? new Date(cb).toISOString() : (CB_STATUSES.includes(st) ? defaultCb() : null) }); }).filter(r => r.customer_name || r.mobile);
+    if (!out.length){ alert('No rows found. Use the template: Date, Call Type, Mode, Source, Customer Name, Contact Person, Email ID, Mobile Number, Landline Number, Status, Call Back Date, Remarks.'); return; }
     if (!await confirmDialog('Add ' + out.length + ' rows to ' + tc.date + '?', { okLabel:'Add rows' })) return;
     if (tc.rows.length === 1 && !tc.rows[0].customer_name && !tc.rows[0].mobile) tc.rows = [];
     out.forEach(r => tc.rows.push(r)); render(); out.forEach(r => persist(r));
@@ -8752,34 +8774,31 @@ function exportExcel(){
     refreshAll();
   }
 
-  /* ---------- wiring: Tele Calling lives inside "Performance Review Telesale" ---------- */
+  /* ---------- wiring: the sheet IS the telesales person's DCR ---------- */
+  // Telesales: the DCR tab shows only this sheet. Managers: DCR | Telesales DCR switch. Sales executives: unchanged.
   function applyBar(){
-    const tele = isTele(), noDp = true;
+    const tele = isTele(), mgr = !!currentUser && isFullRights(currentUser.role);
     document.body.classList.toggle('tc-tele', tele);
-    const tb = $('tabDcr'); if (tb){ if (!tb.dataset.orig) tb.dataset.orig = tb.textContent; tb.textContent = noDp ? 'DCR' : tb.dataset.orig; }
-    if (noDp){ const bar = $('dpSubBar'); if (bar) bar.classList.add('hidden'); }
-  }
-  function mountInReview(){
-    const rev = $('panelTeleReview'), pt = $('panelTele'); if (!rev || !pt) return;
-    if (pt.parentNode !== rev) rev.appendChild(pt);
-    const act = rev.querySelector('.filter-actions');
-    if (act && !$('trSubTele')){ const b = document.createElement('button'); b.type = 'button'; b.id = 'trSubTele'; b.className = 'btn btn-secondary'; b.textContent = '📞 Tele Calling'; b.onclick = () => trSub('tele'); act.appendChild(b); }
+    const tb = $('tabDcr'); if (tb){ if (!tb.dataset.orig) tb.dataset.orig = tb.textContent; tb.textContent = 'DCR'; }
+    const bar = $('dpSubBar'); if (!bar) return;
+    bar.classList.toggle('hidden', !mgr);
+    $('dpSubDp').classList.add('hidden');
+    $('dpSubTele').classList.toggle('hidden', !mgr);
   }
   (function(){
     const orig = dpSub;
-    dpSub = function(which){ which = 'dcr'; orig(which); applyBar(); };
-    const sw = switchTab;
-    switchTab = function(tab){ const r = sw.apply(this, arguments); applyBar(); return r; };
-    const rt = renderTele;
-    renderTele = function(){
-      mountInReview();
-      rt.apply(this, arguments);
-      const on = tr.sub === 'tele', pt = $('panelTele');
-      $('trSubTele').className = 'btn ' + (on ? 'btn-primary' : 'btn-secondary');
-      pt.classList.toggle('hidden', !on);
-      ['trYear', 'trMonth', 'trUserField'].forEach(id => { const e = $(id); const f = id === 'trUserField' ? e : e.closest('.field'); if (on) f.classList.add('tc-hide'); else f.classList.remove('tc-hide'); });
-      if (on){ $('trSecDash').classList.add('hidden'); $('trSecRev').classList.add('hidden'); open(); }
+    dpSub = function(which){
+      const mgr = !!currentUser && isFullRights(currentUser.role);
+      if (isTele()) which = 'tele'; else if (!mgr || which !== 'tele') which = 'dcr';
+      const pt = $('panelTele');
+      if (which !== 'tele'){ if (pt) pt.classList.add('hidden'); $('dpSubTele').classList.remove('on'); orig('dcr'); applyBar(); return; }
+      dpSubState = 'tele';
+      $('panelDcr').classList.add('hidden'); $('panelDailyperf').classList.add('hidden'); pt.classList.remove('hidden');
+      $('dpSubDcr').classList.remove('on'); $('dpSubDp').classList.remove('on'); $('dpSubTele').classList.add('on');
+      applyBar(); open();
     };
+    const sw = switchTab;
+    switchTab = function(tab){ const r = sw.apply(this, arguments); const pt = $('panelTele'); if (pt && tab !== 'dcr' && tab !== 'dailyperf') pt.classList.add('hidden'); applyBar(); return r; };
     const ra = applyRoleTabs;
     applyRoleTabs = function(){ ra.apply(this, arguments); applyBar(); };
   })();
