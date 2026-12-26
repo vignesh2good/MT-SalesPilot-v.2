@@ -7902,6 +7902,10 @@ function exportExcel(){
       tiles.push({ n:live.length, l:'Live leads', d:live.length ? 'Open leads in progress' : 'No live leads', tone:live.length ? 'warn' : '', go:() => goTab('leads', setVals({ fltLeadsStatus:'Live', fltLeadsStage:'' }, leadsFilterChanged)) });
     } else
     tiles.push({ n:fresh.length, l:'Leads not started', d:fresh.length ? 'Nobody has called yet' : 'All leads touched', tone:fresh.length ? 'bad' : '', go:() => goTab('leads', setVals({ fltLeadsStatus:'Live', fltLeadsStage:'Not started' }, leadsFilterChanged)) });
+    if (!fr && !tele){
+      const lvx = myLeads.filter(l => leadStatusOf(l) === 'Live' && l.assigned_to === me.id);
+      tiles.push({ n:lvx.length, l:'Live leads', d:lvx.length ? 'Leads in progress' : 'No live leads', tone:lvx.length ? 'warn' : '', go:() => goTab('leads', setVals({ fltLeadsStatus:'Live', fltLeadsStage:'' }, leadsFilterChanged)) });
+    }
     const quiet = myLeads.filter(l => leadStatusOf(l) === 'Live' && leadStageOf(l) !== 'Not started' && l.status_date && dayDiff(l.status_date, today) >= 5 && (fr || l.assigned_to === me.id));
     const oldest = quiet.reduce((a, l) => Math.max(a, dayDiff(l.status_date, today)), 0);
     tiles.push({ n:quiet.length, l:'Leads gone quiet (5+ days)', d:quiet.length ? 'Oldest: ' + oldest + ' days since update' : 'Follow-ups are current', tone:quiet.length ? 'warn' : '', go:() => goTab('leads', setVals({ fltLeadsStatus:'Live', fltLeadsStage:'all' }, leadsFilterChanged)) });
@@ -7925,7 +7929,7 @@ function exportExcel(){
       }
     }
     if (!fr && !tele){
-      const order = ['Today’s DCR', 'Leads not started', 'Total open cases in Funnel', 'Leads gone quiet (5+ days)'];
+      const order = ['Today’s DCR', 'Leads not started', 'Live leads', 'Total open cases in Funnel', 'Leads gone quiet (5+ days)'];
       return order.map(l => tiles.find(t => t.l === l)).filter(Boolean);
     }
     return tiles;
