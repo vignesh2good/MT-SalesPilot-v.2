@@ -1128,7 +1128,7 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
           <select id="fltEmirate" onchange="requestsFilterChanged()">
             <option value="all">All emirates</option>
             <option>Dubai</option><option>Abu Dhabi</option><option>Sharjah</option>
-            <option>Ajman</option><option>Umm al Quwain</option><option>Fujairah</option>
+            <option>Ajman</option><option>Umm al Quwain</option><option>Fujairah</option><option>Ras Al Khaimah</option>
           </select>
         </div>
         <div class="field">
@@ -1654,7 +1654,7 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
         <div class="field"><label>Emirate</label>
           <select id="edEmirate">
             <option>Dubai</option><option>Abu Dhabi</option><option>Sharjah</option>
-            <option>Ajman</option><option>Umm al Quwain</option><option>Fujairah</option>
+            <option>Ajman</option><option>Umm al Quwain</option><option>Fujairah</option><option>Ras Al Khaimah</option>
           </select>
         </div>
         <div class="field"><label>Location</label><input id="edLocation" type="text"></div>
@@ -1837,7 +1837,7 @@ body.tc-tele #panelDailyperf table td:nth-child(2),body.tc-tele #panelDailyperf 
           <select id="nrEmirate" required>
             <option value="">Select emirate</option>
             <option>Dubai</option><option>Abu Dhabi</option><option>Sharjah</option>
-            <option>Ajman</option><option>Umm al Quwain</option><option>Fujairah</option>
+            <option>Ajman</option><option>Umm al Quwain</option><option>Fujairah</option><option>Ras Al Khaimah</option>
           </select>
         </div>
         <div class="field"><label>Location</label><input required id="nrLocation" type="text" placeholder="Area / building"></div>
@@ -3136,7 +3136,7 @@ function enterApp(){
 
   const fullRights = isFullRights(currentUser.role);
   document.getElementById('newRequestBtn').classList.toggle('hidden', fullRights);
-  document.getElementById('tabExecs').classList.toggle('hidden', false);
+  document.getElementById('tabExecs').classList.toggle('hidden', !fullRights);
   document.getElementById('tabFunnel').classList.remove('hidden');
   document.getElementById('tabBr').classList.remove('hidden');
   document.getElementById('tabReview').classList.remove('hidden');
@@ -3184,6 +3184,7 @@ const TELE_BLOCKED = ['br','requests','funnel','review','execs'];
 function applyRoleTabs(){
   const tele = isTelesalesUser();
   TELE_BLOCKED.forEach(t => { const b = document.getElementById('tab' + capitalize(t)); if (b) b.classList.toggle('hidden', tele); });
+  { const ub = document.getElementById('tabExecs'); if (ub) ub.classList.toggle('hidden', !isFullRights(currentUser.role)); }
   const w = document.getElementById('homeToolkitWidget'); if (w) w.classList.toggle('hidden', tele);
   const showTele = tele || isFullRights(currentUser.role);
   ['tabTeleReview'].forEach(id => document.getElementById(id).classList.toggle('hidden', !showTele));
@@ -3192,6 +3193,7 @@ function applyRoleTabs(){
 }
 function switchTab(tab){
   if (isTelesalesUser() && TELE_BLOCKED.includes(tab)) tab = 'home';
+  if (tab === 'execs' && !isFullRights(currentUser.role)) tab = 'home';
   ['home','targets','requests','execs','funnel','br','review','teleReview','dcr','dashboard','consolidated','dailyperf','leads'].forEach(t=>{
     document.getElementById('panel'+capitalize(t)).classList.toggle('hidden', t!==tab);
     const tabBtn = document.getElementById('tab'+capitalize(t));
@@ -7886,12 +7888,13 @@ function exportExcel(){
       tiles.push({ n:lv.length, l:'Open Live leads', d:lv.length ? 'Leads in progress' : 'No live leads', tone:lv.length ? 'warn' : '', go:() => goTab('leads', setVals({ fltLeadsStatus:'Live', fltLeadsStage:'' }, leadsFilterChanged)) });
     }
     if (!tele){
-      const wk = myReq.filter(r => r.approval_status === 'Accepted' && r.visit_status === 'Pending' && r.appointment_date && dayDiff(today, r.appointment_date) >= 0 && dayDiff(today, r.appointment_date) <= 7).sort((a, b) => a.appointment_date.localeCompare(b.appointment_date));
-      if (!fr) tiles.push({ n:wk.length, l:'Visits in the next 7 days', d:wk.length ? 'Next: ' + trunc(wk[0].customer_name, 22) + ' · ' + wk[0].appointment_date.slice(5) : 'No visits booked', tone:wk.length ? 'warn' : '', go:() => goTab('requests', setVals({ fltStatus:'Accepted', fltVisit:'Pending' }, requestsFilterChanged)) });
-      const overdue = myFun.filter(f => f.status === 'Pending' && f.expected_closure_month && f.expected_closure_month < ym);
-      const thisMonth = myFun.filter(f => f.status === 'Pending' && f.expected_closure_month === ym);
-      tiles.push({ n:overdue.length, l:'Deals past expected closure', d:overdue.length ? AED(overdue.reduce((a, f) => a + (Number(f.value) || 0), 0)) + ' still open' : 'None overdue', tone:overdue.length ? 'bad' : '', go:() => goTab('funnel', setVals({ fltFunnelStatus:'Pending' }, funnelFilterChanged)) });
-      tiles.push({ n:thisMonth.length, l:'Deals closing this month', d:thisMonth.length ? AED(thisMonth.reduce((a, f) => a + (Number(f.value) || 0), 0)) + ' to close' : 'None due this month', tone:thisMonth.length ? 'warn' : '', go:() => goTab('funnel', setVals({ fltFunnelStatus:'Pending', fltFunnelYear:ym.slice(0, 4), fltFunnelMonth:ym.slice(5) }, funnelFilterChanged)) });
+      const pend = myFun.filter(f => f.status === 'Pending');
+      const pv = pend.reduce((a, f) => a + (Number(f.value) || 0), 0);
+      tiles.push({ n:pend.length, l:fr ? 'Sales Funnel pending cases' : 'Total open cases in Funnel', d:pend.length ? AED(pv) + ' still open' : 'No open cases', tone:pend.length ? 'warn' : '', go:() => goTab('funnel', setVals({ fltFunnelStatus:'Pending' }, funnelFilterChanged)) });
+      if (fr){
+        const thisMonth = myFun.filter(f => f.status === 'Pending' && f.expected_closure_month === ym);
+        tiles.push({ n:thisMonth.length, l:'Deals closing this month', d:thisMonth.length ? AED(thisMonth.reduce((a, f) => a + (Number(f.value) || 0), 0)) + ' to close' : 'None due this month', tone:thisMonth.length ? 'warn' : '', go:() => goTab('funnel', setVals({ fltFunnelStatus:'Pending', fltFunnelYear:ym.slice(0, 4), fltFunnelMonth:ym.slice(5) }, funnelFilterChanged)) });
+      }
     }
     const fresh = myLeads.filter(l => leadStatusOf(l) === 'Live' && leadStageOf(l) === 'Not started' && (fr || l.assigned_to === me.id));
     if (tele){
@@ -7904,7 +7907,7 @@ function exportExcel(){
     tiles.push({ n:quiet.length, l:'Leads gone quiet (5+ days)', d:quiet.length ? 'Oldest: ' + oldest + ' days since update' : 'Follow-ups are current', tone:quiet.length ? 'warn' : '', go:() => goTab('leads', setVals({ fltLeadsStatus:'Live', fltLeadsStage:'all' }, leadsFilterChanged)) });
 
     const due = myLeads.filter(l => leadStatusOf(l) === 'Live' && l.next_followup && l.next_followup <= today && (fr || l.assigned_to === me.id));
-    tiles.push({ n:due.length, l:'Lead follow-ups due', d:due.length ? 'Due today or overdue' : 'Nothing due', tone:due.length ? 'bad' : '', go:() => goTab('leads', setVals({ fltLeadsStatus:'Live', fltLeadsStage:'all' }, leadsFilterChanged)) });
+    if (fr || tele) tiles.push({ n:due.length, l:'Lead follow-ups due', d:due.length ? 'Due today or overdue' : 'Nothing due', tone:due.length ? 'bad' : '', go:() => goTab('leads', setVals({ fltLeadsStatus:'Live', fltLeadsStage:'all' }, leadsFilterChanged)) });
 
     if (tele && window.__mtTele){
       const c = __mtTele.dueToday();
@@ -7920,6 +7923,10 @@ function exportExcel(){
         const missing = executives.filter(e => !e.can_distribute_leads && !dcrEntries.some(d => d.sales_executive_id === e.id && d.date === today));
         tiles.push({ n:missing.length, l:'DCR missing today', d:missing.length ? trunc(missing.slice(0, 3).map(e => e.name.split(' ')[0]).join(', ') + (missing.length > 3 ? ' +' + (missing.length - 3) : ''), 36) : 'Everyone has posted', tone:missing.length ? 'warn' : 'good', go:() => goTab('dailyperf') });
       }
+    }
+    if (!fr && !tele){
+      const order = ['Today’s DCR', 'Leads not started', 'Total open cases in Funnel', 'Leads gone quiet (5+ days)'];
+      return order.map(l => tiles.find(t => t.l === l)).filter(Boolean);
     }
     return tiles;
   }
